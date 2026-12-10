@@ -46,15 +46,19 @@ hechas. Lo que sigue: cerrar los pendientes de abajo y empezar la v0.2.0.
 ## Después — v0.2.0 (mouse, comodidad e inglés)
 
 Elegido el 2026-12-10: alto valor para quien juega con mouse y teclado, esfuerzo medio y
-sin tocar lo difícil (60 FPS, online). Cada punto se anota en `CHANGELOG.md` al terminarlo.
+sin tocar lo difícil (60 FPS, online). **Implementada el 2026-12-10**, anotada en
+`CHANGELOG.md` (Sin publicar). Falta la prueba del usuario dentro del juego antes del tag.
 
-| # | Qué | Esfuerzo | Estado |
-|---|---|---|---|
-| 1 | **Mouse configurable:** botones del mouse reasignables (hoy derecho apunta, izquierdo dispara), sensibilidad horizontal y vertical por separado, y sensibilidad propia al apuntar con clic derecho. | Medio | Sin empezar |
-| 2 | **Saltar videos y diálogos** con una tecla (en esta versión de psxrecomp es un mod que no viene incluido: traerlo o escribirlo como plugin). | Medio | Sin empezar |
-| 3 | **Guardado rápido con ranuras** (10, con miniatura y fecha), como Killer Instinct; hoy solo F7/F8. | Medio | Sin empezar |
-| 4 | **Launcher en inglés** (sigue el idioma de Windows, se cambia a mano), como Killer Instinct. LEEME y notas ya son bilingües. | Medio | Sin empezar |
-| 5 | Aviso de versión nueva en el launcher (como Killer Instinct, se puede apagar). | Bajo | Sin empezar |
+| # | Qué | Estado |
+|---|---|---|
+| 1 | **Botones del mouse reasignables** (Configurar → Mouse): `[controller.mouse_buttons]` en psxrecomp (cambio aprobado, en `patches/psxrecomp`), apunta el botón que tenga L1. Las sensibilidades horizontal/vertical ya existían. | Hecho · falta probar en juego |
+| 2 | **Saltar videos**: casilla opcional en Comodidad, apagada por defecto (`[video] auto_skip_fmv` del runtime). Saltar **diálogos** queda para después: no hay soporte en el runtime. | Hecho · falta probar en juego |
+| 3 | **Guardados rápidos**: el runtime ya traía 12 ranuras con miniatura (F7). El launcher las muestra en Partidas y permite borrarlas. | Hecho · falta ver con ranuras reales |
+| 4 | **Launcher en inglés**: sigue a Windows, se cambia arriba a la derecha. `tools/check_i18n.py` revisa que no quede texto sin traducir. | Hecho |
+| 5 | **Aviso de versión nueva** (GitHub API, anónimo, se puede apagar). | Hecho · se ve cuando exista un release más nuevo |
+
+Tests nuevos en CI (6 en total): `memcard_io`, `savestates`, `update_check`,
+`mouse_pad_adapter` (runtime con el parche), `i18n_keys` y `mouse_aim`.
 
 Otros pendientes de esta etapa:
 - [ ] Perfil global en Controles y Mouse probado dentro del juego (Comodidad ya se probó).
@@ -67,6 +71,8 @@ Otros pendientes de esta etapa:
       baja si no están.
 
 ## Más adelante
+
+- Saltar diálogos con una tecla (necesita investigar cómo los avanza cada juego).
 
 **Mouse y teclado**
 - [ ] Teclas directas a cada arma (1–9) además de la rueda.

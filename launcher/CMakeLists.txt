@@ -46,6 +46,9 @@ add_executable(SyphonFilterRecomped WIN32
     src/controls_map.cpp
     src/crash_report.cpp
     src/memcard_io.cpp
+    src/savestates.cpp
+    src/i18n.cpp
+    src/update_check.cpp
     src/disc_probe.cpp
     "${SFC_IMGUI_DIR}/imgui.cpp"
     "${SFC_IMGUI_DIR}/imgui_draw.cpp"
@@ -62,7 +65,7 @@ target_include_directories(SyphonFilterRecomped PRIVATE
     "${SFC_ROOT}/recomp-ui/src/third_party")                     # stb_image.h
 target_link_libraries(SyphonFilterRecomped PRIVATE SDL3::SDL3-static)
 if(WIN32)
-    target_link_libraries(SyphonFilterRecomped PRIVATE opengl32 bcrypt)
+    target_link_libraries(SyphonFilterRecomped PRIVATE opengl32 bcrypt winhttp)
     if(MINGW)
         target_link_options(SyphonFilterRecomped PRIVATE -static -static-libgcc -static-libstdc++)
     endif()

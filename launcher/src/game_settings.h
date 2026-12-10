@@ -43,7 +43,16 @@ struct MouseSettings {
     float aim_yaw = 1.0f;         // aim_yaw_sensitivity
     float aim_pitch = 1.0f;       // aim_pitch_sensitivity
     bool invert_y = false;
+    // Botón de PS1 de cada botón del mouse ([controller.mouse_buttons] en game.toml),
+    // en el orden de kMouseButtonNames. El que tenga "l1" es el que apunta.
+    std::string buttons[5] = {"square", "l1", "select", "circle", "triangle"};
 };
+
+constexpr int kMouseButtonCount = 5;
+extern const char* const kMouseButtonKeys[kMouseButtonCount];    // left, right, middle, x1, x2
+// Botones de PS1 que se pueden asignar a un botón del mouse ("none" = nada).
+constexpr int kMouseTargetCount = 11;
+extern const char* const kMouseTargetKeys[kMouseTargetCount];
 
 // Botones del mando de PS1 en el orden en que se muestran; `key` es la clave en
 // keybinds.ini [player1] y en input.ini [mapping].
@@ -69,6 +78,7 @@ struct ComfortSettings {
     bool fast_loading = false;
     int fast_loading_mult = 4;     // 2..16
     bool rewind = false;
+    bool skip_fmv = false;         // [video] auto_skip_fmv: saltar los videos (opcional)
 };
 
 struct GameSettings {

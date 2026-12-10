@@ -48,6 +48,7 @@ jobs:
 
       - name: Tests (código común y launcher, sin discos)
         run: |
+          bash tools/apply_psxrecomp_patch.sh
           tools/mingw.sh cmake -S . -B build-tests -G Ninja -DCMAKE_BUILD_TYPE=Release -DSFC_BUILD_TESTS=ON
           tools/mingw.sh cmake --build build-tests
           tools/mingw.sh ctest --test-dir build-tests --output-on-failure

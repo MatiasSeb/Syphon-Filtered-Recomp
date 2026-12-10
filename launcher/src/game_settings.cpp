@@ -1,4 +1,5 @@
 #include <algorithm>
+#include "i18n.h"
 #include "game_settings.h"
 #include "memcard_io.h"
 
@@ -64,13 +65,13 @@ template <typename Fn>
 bool for_each_build_file(const GameEntry& g, const char* name, std::string& error, Fn&& fn) {
     const auto builds = game_build_dirs(g);
     if (builds.empty()) {
-        error = g.title + " no está compilado todavía.";
+        error = g.title + T(" no está compilado todavía.");
         return false;
     }
     for (const auto& dir : builds) {
         const fs::path f = dir / name;
         if (!fn(f)) {
-            error = "No se pudo escribir " + path_to_utf8(f);
+            error = T("No se pudo escribir ") + path_to_utf8(f);
             return false;
         }
     }
@@ -341,8 +342,14 @@ GameSettings load_game_settings(const GameEntry& g) {
     s.mouse.aim_yaw = tl::get_float(gt, mc, "aim_yaw_sensitivity", 1.0f);
     s.mouse.aim_pitch = tl::get_float(gt, mc, "aim_pitch_sensitivity", 1.0f);
     s.mouse.invert_y = tl::get_bool(gt, mc, "invert_y", false);
+    for (int i = 0; i < kMouseButtonCount; ++i) {
+        const std::string v = tl::get_str(gt, "controller.mouse_buttons", kMouseButtonKeys[i], "");
+        for (int t = 0; t < kMouseTargetCount; ++t)
+            if (v == kMouseTargetKeys[t]) s.mouse.buttons[i] = v;
+    }
 
     s.comfort.rewind = tl::get_bool(st, "video", "rewind", false);
+    s.comfort.skip_fmv = tl::get_bool(st, "video", "auto_skip_fmv", false);
     {
         std::vector<std::pair<std::string, std::string>> vals;
         if (read_mod_feature(build / "mods" / "state.toml", kFastLoadingPkg, s.comfort.fast_loading, vals))
@@ -402,6 +409,11 @@ bool save_widescreen(const GameEntry& g, const WidescreenSettings& w, std::strin
     });
 }
 
+const char* const kMouseButtonKeys[kMouseButtonCount] = {"left", "right", "middle", "x1", "x2"};
+const char* const kMouseTargetKeys[kMouseTargetCount] = {
+    "none", "square", "cross", "circle", "triangle", "l1", "r1", "l2", "r2", "select", "start",
+};
+
 bool save_mouse(const GameEntry& g, const MouseSettings& m, std::string& error) {
     const std::vector<std::pair<std::string, std::string>> kv = {
         {"chase_yaw_sensitivity", f2(m.turn)},
@@ -409,14 +421,20 @@ bool save_mouse(const GameEntry& g, const MouseSettings& m, std::string& error) 
         {"aim_pitch_sensitivity", f2(m.aim_pitch)},
         {"invert_y", b(m.invert_y)},
     };
+    std::vector<std::pair<std::string, std::string>> mb;
+    for (int i = 0; i < kMouseButtonCount; ++i)
+        mb.emplace_back(kMouseButtonKeys[i], tl::quote(m.buttons[i]));
     const char* mc = "controller.mouse_camera";
+    const char* mbs = "controller.mouse_buttons";
     // El del proyecto primero: cada build lo vuelve a copiar al compilar.
-    if (!tl::set_keys(g.project / "game.toml", mc, kv)) {
-        error = "No se pudo escribir " + path_to_utf8(g.project / "game.toml");
+    if (!tl::set_keys(g.project / "game.toml", mc, kv) ||
+        !tl::set_keys(g.project / "game.toml", mbs, mb)) {
+        error = T("No se pudo escribir ") + path_to_utf8(g.project / "game.toml");
         return false;
     }
-    return for_each_build_file(g, "game.toml", error,
-                               [&](const fs::path& f) { return tl::set_keys(f, mc, kv); });
+    return for_each_build_file(g, "game.toml", error, [&](const fs::path& f) {
+        return tl::set_keys(f, mc, kv) && tl::set_keys(f, mbs, mb);
+    });
 }
 
 bool save_controls(const GameEntry& g, const ControlSettings& c, std::string& error) {
@@ -435,7 +453,8 @@ bool save_controls(const GameEntry& g, const ControlSettings& c, std::string& er
 
 bool save_comfort(const GameEntry& g, const ComfortSettings& c, std::string& error) {
     if (!for_each_build_file(g, "settings.toml", error, [&](const fs::path& f) {
-            return tl::set_keys(f, "video", {{"rewind", b(c.rewind)}});
+            return tl::set_keys(f, "video", {{"rewind", b(c.rewind)},
+                                             {"auto_skip_fmv", b(c.skip_fmv)}});
         }))
         return false;
     return for_each_build_file(g, "mods/state.toml", error, [&](const fs::path& f) {

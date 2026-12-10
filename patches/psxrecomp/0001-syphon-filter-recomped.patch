@@ -1,8 +1,8 @@
 diff --git a/recompiler/src/config_loader.cpp b/recompiler/src/config_loader.cpp
-index 668d22e9f..4f2a7ffb6 100644
+index 668d22e9f..5593a82b1 100644
 --- a/recompiler/src/config_loader.cpp
 +++ b/recompiler/src/config_loader.cpp
-@@ -907,15 +907,49 @@ static RuntimeConfig parse_runtime_block(const toml::value& cfg, const fs::path&
+@@ -907,15 +907,71 @@ static RuntimeConfig parse_runtime_block(const toml::value& cfg, const fs::path&
              if (rt.controller_mouse_camera_enabled &&
                  (!rt.controller_mouse_camera_facing_site ||
                   !rt.controller_mouse_camera_facing_expected ||
@@ -19,6 +19,28 @@ index 668d22e9f..4f2a7ffb6 100644
 +                    "facing_expected and controller_reg");
              }
          }
++        if (ct.contains("mouse_buttons")) {
++            const toml::value& mb = toml::find(ct, "mouse_buttons");
++            static const char* const kKeys[5] = {"left", "right", "middle", "x1", "x2"};
++            static const char* const kBits[16] = {
++                "select", "l3", "r3", "start", "up", "right", "down", "left",
++                "l2", "r2", "l1", "r1", "triangle", "circle", "cross", "square"};
++            for (int i = 0; i < 5; ++i) {
++                if (!mb.contains(kKeys[i])) continue;
++                std::string name = toml::find<std::string>(mb, kKeys[i]);
++                for (char& ch : name) ch = (char)std::tolower((unsigned char)ch);
++                uint16_t m = 0;
++                if (!name.empty() && name != "none") {
++                    for (int b = 0; b < 16 && !m; ++b)
++                        if (name == kBits[b]) m = (uint16_t)(1u << b);
++                    if (!m)
++                        throw std::runtime_error(fmt::format(
++                            "[controller.mouse_buttons] {}: unknown PS1 button '{}'",
++                            kKeys[i], name));
++                }
++                rt.controller_mouse_buttons[i] = m;
++            }
++        }
 +        if (ct.contains("mouse_wheel")) {
 +            const toml::value& mw = toml::find(ct, "mouse_wheel");
 +            // PS1 pad bit per button name; "" / "none" = no button.
@@ -57,10 +79,10 @@ index 668d22e9f..4f2a7ffb6 100644
  
      return rt;
 diff --git a/recompiler/src/config_loader.h b/recompiler/src/config_loader.h
-index bdb0b142f..f7f9f1865 100644
+index bdb0b142f..2d8a06840 100644
 --- a/recompiler/src/config_loader.h
 +++ b/recompiler/src/config_loader.h
-@@ -676,6 +676,17 @@ struct RuntimeConfig {
+@@ -676,6 +676,22 @@ struct RuntimeConfig {
      double                controller_mouse_aim_yaw_sensitivity = 1.0;
      double                controller_mouse_aim_pitch_sensitivity = 1.0;
      bool                  controller_mouse_invert_y = false;
@@ -75,14 +97,19 @@ index bdb0b142f..f7f9f1865 100644
 +    int                   controller_mouse_wheel_pulse_frames = 3;
 +    int                   controller_mouse_wheel_gap_frames = 3;
 +    int                   controller_mouse_wheel_release_frames = 30;
++    // [controller.mouse_buttons]: PS1 buttons pressed by each mouse button,
++    // indexed left, right, middle, x1, x2 (PS1 pad bit layout, 0 = unused).
++    // Defaults are the Syphon layout: square, L1, select, circle, triangle.
++    uint16_t              controller_mouse_buttons[5] = {
++        1u << 15, 1u << 10, 1u << 0, 1u << 13, 1u << 12};
  
  };
  
 diff --git a/runtime/include/mouse_pad_adapter.h b/runtime/include/mouse_pad_adapter.h
-index c96ba54ae..e6c4af495 100644
+index c96ba54ae..5df2d9de8 100644
 --- a/runtime/include/mouse_pad_adapter.h
 +++ b/runtime/include/mouse_pad_adapter.h
-@@ -24,9 +24,26 @@ int      mouse_pad_enabled(void);
+@@ -24,9 +24,35 @@ int      mouse_pad_enabled(void);
  void     mouse_pad_set_focus(int focused);
  void     mouse_pad_add_motion(int dx, int dy);
  uint16_t mouse_pad_merge(uint16_t buttons, uint32_t host_buttons);
@@ -90,6 +117,15 @@ index c96ba54ae..e6c4af495 100644
  void     mouse_pad_commit_frame(void);
  void     mouse_pad_reset(void);
  
++/* Which PS1 buttons each mouse button presses ([controller.mouse_buttons]).
++ * masks[] is indexed LEFT, RIGHT, MIDDLE, X1, X2 and uses the PS1 pad bit
++ * layout; 0 leaves that mouse button unused. Defaults (Syphon layout):
++ * square, L1, select, circle, triangle. A mouse button whose mask holds L1 is
++ * the manual-aim hold for the D-pad adapter and the mouse camera. */
++#define PSX_MOUSE_BUTTON_COUNT 5
++void     mouse_buttons_configure(const uint16_t masks[PSX_MOUSE_BUTTON_COUNT]);
++uint32_t mouse_pad_aim_host_buttons(void);
++
 +/* Optional mouse-wheel -> PS1 button pulses (title configuration, off by
 + * default). Each wheel notch becomes one short press of `up_mask` (wheel away
 + * from the user) or `down_mask` (towards). When `modifier_mask` is non-zero it
@@ -253,7 +289,7 @@ index 519c8f57d..25a529255 100644
       * Decoding LUI/ADDIU here skipped its instruction fetches and effects,
       * charged data reads instead, and assumed every vector used that encoding.
 diff --git a/runtime/src/main.cpp b/runtime/src/main.cpp
-index 9d7649a3f..a985263c1 100644
+index 9d7649a3f..bddf2fdd9 100644
 --- a/runtime/src/main.cpp
 +++ b/runtime/src/main.cpp
 @@ -2338,6 +2338,11 @@ static bool pick_runtime_file(const char* title, const char* filter,
@@ -268,8 +304,12 @@ index 9d7649a3f..a985263c1 100644
  static std::vector<std::string> g_disc_serials;
  static std::vector<std::string> g_disc_netplay_fps;
  
-@@ -5238,7 +5243,12 @@ static int capture_pad_slot(int s, PsxNetPad* out) {
-         psx_mouse_camera_set_aim((host & PSX_MOUSE_RIGHT) != 0);
+@@ -5235,10 +5240,15 @@ static int capture_pad_slot(int s, PsxNetPad* out) {
+         if (mouse & SDL_BUTTON(SDL_BUTTON_MIDDLE)) host |= PSX_MOUSE_MIDDLE;
+         if (mouse & SDL_BUTTON(SDL_BUTTON_X1))     host |= PSX_MOUSE_X1;
+         if (mouse & SDL_BUTTON(SDL_BUTTON_X2))     host |= PSX_MOUSE_X2;
+-        psx_mouse_camera_set_aim((host & PSX_MOUSE_RIGHT) != 0);
++        psx_mouse_camera_set_aim((host & mouse_pad_aim_host_buttons()) != 0);
          if (g_mouse_pad_enabled)
              btn = mouse_pad_merge(btn, host);
 +        else
@@ -418,10 +458,11 @@ index 9d7649a3f..a985263c1 100644
              } else if (ev.type == SDL_MOUSEMOTION) {
                  if (g_mouse_camera_enabled)
                      psx_mouse_camera_add_motion((int)ev.motion.xrel,
-@@ -13505,6 +13575,14 @@ int main(int argc, char** argv) {
+@@ -13505,6 +13575,15 @@ int main(int argc, char** argv) {
              mouse_pad_configure(g_mouse_pad_enabled,
                                  g_mouse_pad_counts_per_frame,
                                  g_mouse_pad_aim_counts_per_frame);
++            mouse_buttons_configure(gc.runtime.controller_mouse_buttons);
 +            mouse_wheel_configure(gc.runtime.controller_mouse_wheel_enabled ? 1 : 0,
 +                                  gc.runtime.controller_mouse_wheel_modifier,
 +                                  gc.runtime.controller_mouse_wheel_up,
@@ -433,7 +474,7 @@ index 9d7649a3f..a985263c1 100644
              PsxMouseCameraConfig mouse_camera{};
              mouse_camera.enabled =
                  gc.runtime.controller_mouse_camera_enabled ? 1 : 0;
-@@ -16461,6 +16539,7 @@ session_reboot:
+@@ -16461,6 +16540,7 @@ session_reboot:
           * is the key the slot files already use. Single-disc titles pass 0 and
           * keep their existing filenames untouched. */
          savestate_set_disc_scope(game_discs.size() > 1 ? selected_disc_index : 0);
@@ -501,22 +542,31 @@ index 9dc234bdf..dccb889f6 100644
      player_state = player ? cpu->read_word(player + s_config.player_state_offset) : 0u;
      wrapper = player_state ? cpu->read_word(player_state + s_config.wrapper_offset) : 0u;
 diff --git a/runtime/src/mouse_pad_adapter.c b/runtime/src/mouse_pad_adapter.c
-index 1e8bc849c..78fc9529b 100644
+index 1e8bc849c..fbb8b8bed 100644
 --- a/runtime/src/mouse_pad_adapter.c
 +++ b/runtime/src/mouse_pad_adapter.c
-@@ -45,14 +45,26 @@ void mouse_pad_add_motion(int dx, int dy) {
+@@ -45,16 +45,40 @@ void mouse_pad_add_motion(int dx, int dy) {
      s_pending_y = clamp_int(s_pending_y + dy, -cap, cap);
  }
  
--uint16_t mouse_pad_merge(uint16_t buttons, uint32_t host_buttons) {
--    s_consume_x = s_consume_y = 0;
--    if (!s_enabled || !s_focused) return buttons;
++static uint16_t s_button_masks[PSX_MOUSE_BUTTON_COUNT] = {
++    PAD_SQUARE, PAD_L1, PAD_SELECT, PAD_CIRCLE, PAD_TRIANGLE,
++};
++
++void mouse_buttons_configure(const uint16_t masks[PSX_MOUSE_BUTTON_COUNT]) {
++    for (int i = 0; i < PSX_MOUSE_BUTTON_COUNT; ++i) s_button_masks[i] = masks[i];
++}
++
++uint32_t mouse_pad_aim_host_buttons(void) {
++    uint32_t host = 0;
++    for (int i = 0; i < PSX_MOUSE_BUTTON_COUNT; ++i)
++        if (s_button_masks[i] & PAD_L1) host |= 1u << i;
++    return host;
++}
++
 +static uint16_t map_buttons(uint16_t buttons, uint32_t host_buttons) {
-     if (host_buttons & PSX_MOUSE_LEFT)   buttons &= (uint16_t)~PAD_SQUARE;
-     if (host_buttons & PSX_MOUSE_RIGHT)  buttons &= (uint16_t)~PAD_L1;
-     if (host_buttons & PSX_MOUSE_MIDDLE) buttons &= (uint16_t)~PAD_SELECT;
-     if (host_buttons & PSX_MOUSE_X1)     buttons &= (uint16_t)~PAD_CIRCLE;
-     if (host_buttons & PSX_MOUSE_X2)     buttons &= (uint16_t)~PAD_TRIANGLE;
++    for (int i = 0; i < PSX_MOUSE_BUTTON_COUNT; ++i)
++        if (host_buttons & (1u << i)) buttons &= (uint16_t)~s_button_masks[i];
 +    return buttons;
 +}
 +
@@ -527,14 +577,22 @@ index 1e8bc849c..78fc9529b 100644
 +    return map_buttons(buttons, host_buttons);
 +}
 +
-+uint16_t mouse_pad_merge(uint16_t buttons, uint32_t host_buttons) {
-+    s_consume_x = s_consume_y = 0;
-+    if (!s_enabled || !s_focused) return buttons;
+ uint16_t mouse_pad_merge(uint16_t buttons, uint32_t host_buttons) {
+     s_consume_x = s_consume_y = 0;
+     if (!s_enabled || !s_focused) return buttons;
+-    if (host_buttons & PSX_MOUSE_LEFT)   buttons &= (uint16_t)~PAD_SQUARE;
+-    if (host_buttons & PSX_MOUSE_RIGHT)  buttons &= (uint16_t)~PAD_L1;
+-    if (host_buttons & PSX_MOUSE_MIDDLE) buttons &= (uint16_t)~PAD_SELECT;
+-    if (host_buttons & PSX_MOUSE_X1)     buttons &= (uint16_t)~PAD_CIRCLE;
+-    if (host_buttons & PSX_MOUSE_X2)     buttons &= (uint16_t)~PAD_TRIANGLE;
 +    buttons = map_buttons(buttons, host_buttons);
  
-     const int aiming = (host_buttons & PSX_MOUSE_RIGHT) != 0;
+-    const int aiming = (host_buttons & PSX_MOUSE_RIGHT) != 0;
++    const int aiming = (host_buttons & mouse_pad_aim_host_buttons()) != 0;
      const int threshold = aiming ? s_aim_threshold : s_threshold;
-@@ -86,3 +98,96 @@ void mouse_pad_reset(void) {
+     if (s_pending_x >= threshold) {
+         buttons &= (uint16_t)~PAD_RIGHT; s_consume_x = threshold;
+@@ -86,3 +110,96 @@ void mouse_pad_reset(void) {
      s_pending_x = s_pending_y = 0;
      s_consume_x = s_consume_y = 0;
  }
@@ -686,5 +744,35 @@ index 4bf71d6ac..3c6082348 100644
 +        assert(stats.applied_aim == 2);
 +        assert(stats.applied_chase == 1);
 +    }
+     return 0;
+ }
+diff --git a/runtime/tests/test_mouse_pad_adapter.c b/runtime/tests/test_mouse_pad_adapter.c
+index 497cad6a2..79f9b5924 100644
+--- a/runtime/tests/test_mouse_pad_adapter.c
++++ b/runtime/tests/test_mouse_pad_adapter.c
+@@ -22,5 +22,25 @@ int main(void) {
+     mouse_pad_set_focus(0);
+     p = mouse_pad_merge(0xFFFFu, PSX_MOUSE_LEFT);
+     assert(p == 0xFFFFu);          /* focus loss clears and releases */
++
++    /* [controller.mouse_buttons]: swap fire/aim, side button = cross, middle unused. */
++    assert(mouse_pad_aim_host_buttons() == PSX_MOUSE_RIGHT);   /* default: right = L1 */
++    {
++        const uint16_t masks[PSX_MOUSE_BUTTON_COUNT] = {
++            1u << 10, 1u << 15, 0, 1u << 14, 1u << 12};
++        mouse_buttons_configure(masks);
++    }
++    assert(mouse_pad_aim_host_buttons() == PSX_MOUSE_LEFT);
++    mouse_pad_set_focus(1);
++    p = mouse_pad_merge_buttons(0xFFFFu, PSX_MOUSE_LEFT | PSX_MOUSE_MIDDLE | PSX_MOUSE_X1);
++    assert((p & (1u << 10)) == 0);  /* left -> L1 */
++    assert((p & (1u << 14)) == 0);  /* x1 -> cross */
++    assert((p & (1u << 15)) != 0);  /* square not pressed */
++    assert((p & 1u) != 0);          /* middle unused: select not pressed */
++    mouse_pad_reset();
++    mouse_pad_add_motion(5, 0);
++    p = mouse_pad_merge(0xFFFFu, PSX_MOUSE_LEFT);
++    assert((p & (1u << 5)) == 0);  /* left now holds aim: aimed threshold */
++    mouse_pad_commit_frame();
      return 0;
  }

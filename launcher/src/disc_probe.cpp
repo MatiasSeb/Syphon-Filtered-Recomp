@@ -1,4 +1,5 @@
 #include "disc_probe.h"
+#include "i18n.h"
 
 #include <algorithm>
 #include <cctype>
@@ -25,7 +26,7 @@ struct Track {
 
 bool parse_cue(const fs::path& cue, Track& out, std::string& err) {
     std::ifstream in(cue);
-    if (!in) { err = "no se puede abrir el .cue"; return false; }
+    if (!in) { err = T("no se puede abrir el .cue"); return false; }
     std::string line, bin_name;
     bool have_track = false;
     while (std::getline(in, line)) {
@@ -50,7 +51,7 @@ bool parse_cue(const fs::path& cue, Track& out, std::string& err) {
             }
         }
     }
-    if (bin_name.empty()) { err = "el .cue no nombra un .bin"; return false; }
+    if (bin_name.empty()) { err = T("el .cue no nombra un .bin"); return false; }
     out.bin = cue.parent_path() / utf8_path(bin_name);
     return true;
 }
@@ -96,21 +97,21 @@ std::string serial_from_boot(const std::string& cnf) {
 
 DiscProbe probe_disc(const std::string& cue_path_utf8) {
     DiscProbe r;
-    if (cue_path_utf8.empty()) { r.error = "sin ruta de disco"; return r; }
+    if (cue_path_utf8.empty()) { r.error = T("sin ruta de disco"); return r; }
     const fs::path cue = utf8_path(cue_path_utf8);
     std::error_code ec;
-    if (!fs::exists(cue, ec)) { r.error = "no se encuentra el .cue"; return r; }
+    if (!fs::exists(cue, ec)) { r.error = T("no se encuentra el .cue"); return r; }
 
     Track t;
     if (!parse_cue(cue, t, r.error)) return r;
-    if (!fs::exists(t.bin, ec)) { r.error = "no se encuentra el .bin"; return r; }
+    if (!fs::exists(t.bin, ec)) { r.error = T("no se encuentra el .bin"); return r; }
     r.file_found = true;
 
     std::ifstream bin(t.bin, std::ios::binary);
-    if (!bin) { r.error = "no se puede abrir el .bin"; return r; }
+    if (!bin) { r.error = T("no se puede abrir el .bin"); return r; }
     std::vector<uint8_t> s;
     if (!read_sector(bin, t, 16, s) || std::string((char*)&s[1], 5) != "CD001") {
-        r.error = "no es un disco ISO9660 de PS1"; return r;
+        r.error = T("no es un disco ISO9660 de PS1"); return r;
     }
     const uint32_t root_lba = le32(&s[156 + 2]);
     const uint32_t root_size = le32(&s[156 + 10]);
@@ -140,9 +141,9 @@ DiscProbe probe_disc(const std::string& cue_path_utf8) {
             off += len;
         }
     }
-    if (cnf.empty()) { r.error = "el disco no tiene SYSTEM.CNF"; return r; }
+    if (cnf.empty()) { r.error = T("el disco no tiene SYSTEM.CNF"); return r; }
     r.serial = serial_from_boot(cnf);
     r.readable = !r.serial.empty();
-    if (!r.readable) r.error = "SYSTEM.CNF sin línea BOOT";
+    if (!r.readable) r.error = T("SYSTEM.CNF sin línea BOOT");
     return r;
 }

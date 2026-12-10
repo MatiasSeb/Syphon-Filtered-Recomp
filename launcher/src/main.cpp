@@ -14,6 +14,10 @@
 #include "crash_report.h"
 #include "installer.h"
 #include "memcard_io.h"
+#include "i18n.h"
+#include "savestates.h"
+#include "update_check.h"
+#include "toml_lite.h"
 #include "theme.h"
 
 #include <SDL3/SDL.h>
@@ -69,14 +73,14 @@ std::string date_text(long long t, const char* fmt) {
 }
 
 std::string last_played_text(long long t) {
-    return t <= 0 ? "Nunca jugado" : date_text(t, "Último: %d-%m-%Y %H:%M");
+    return t <= 0 ? T("Nunca jugado") : date_text(t, T("Último: %d-%m-%Y %H:%M"));
 }
 
 std::string play_time_text(long long secs) {
-    if (secs < 60) return secs > 0 ? "Jugado: menos de 1 min" : "";
+    if (secs < 60) return secs > 0 ? T("Jugado: menos de 1 min") : "";
     const long long h = secs / 3600, m = (secs % 3600) / 60;
-    if (h == 0) return "Jugado: " + std::to_string(m) + " min";
-    return "Jugado: " + std::to_string(h) + " h " + std::to_string(m) + " min";
+    if (h == 0) return T("Jugado: ") + std::to_string(m) + T(" min");
+    return T("Jugado: ") + std::to_string(h) + " h " + std::to_string(m) + T(" min");
 }
 
 #ifdef _WIN32
@@ -88,8 +92,8 @@ HANDLE launch_game(const GameEntry& g, std::string& error) {
     PROCESS_INFORMATION pi{};
     if (!CreateProcessW(g.exe.wstring().c_str(), cmd.data(), nullptr, nullptr, FALSE,
                         0, nullptr, g.build_dir.wstring().c_str(), &si, &pi)) {
-        error = "No se pudo iniciar " + path_to_utf8(g.exe.filename()) +
-                " (error " + std::to_string(GetLastError()) + ")";
+        error = T("No se pudo iniciar ") + path_to_utf8(g.exe.filename()) +
+                T(" (error ") + std::to_string(GetLastError()) + ")";
         return nullptr;
     }
     CloseHandle(pi.hThread);
@@ -201,7 +205,7 @@ bool set_combo(const char* label, const char* help, int* v, const char* const* i
 bool set_check(const char* label, const char* help, bool* v) {
     row_label(label);
     ImGui::PushID(label);
-    const bool r = ImGui::Checkbox(*v ? "Activado##k" : "Desactivado##k", v);
+    const bool r = ImGui::Checkbox(*v ? T("Activado##k") : T("Desactivado##k"), v);
     ImGui::PopID();
     row_help(help);
     return r;
@@ -264,9 +268,9 @@ std::string pad_source_label(const std::string& s) {
         {"dpdown", "Cruceta abajo"}, {"dpleft", "Cruceta izquierda"},
         {"dpright", "Cruceta derecha"},
     };
-    if (s.empty()) return "Sin asignar";
+    if (s.empty()) return T("Sin asignar");
     for (const auto& n : names)
-        if (s == n.k) return n.v;
+        if (s == n.k) return T(n.v);
     return s;
 }
 
@@ -284,6 +288,11 @@ int main(int, char**) {
     int crash_game = -1;           // juego del error en pantalla, -1 = ninguna
     if (loaded) {
         load_state(state_file, collection);
+        set_lang(lang_from_setting(collection.lang));
+        if (collection.check_updates) {
+            const std::string ver = tl::read_first_line(collection.root / "VERSION");
+            start_update_check("MatiasSeb/Syphon-Filtered-Recomp", tl::trim(ver));
+        }
         for (auto& g : collection.games) refresh_game(collection, g);   // discos del jugador
         settle_sessions(collection);
         for (size_t i = 0; i < collection.games.size() && crash_game < 0; ++i) {
@@ -430,6 +439,20 @@ int main(int, char**) {
     int section = kVideo;
     GameSettings settings;         // del juego abierto en la pantalla de juego
     std::vector<MemoryCard> cards;
+    std::vector<SaveState> states;          // guardados rápidos (F7) del juego abierto
+    std::vector<Texture> state_tex;         // su miniatura, mismo índice
+    auto reload_states = [&](const GameEntry& gg) {
+        for (Texture& t : state_tex)
+            if (t) glDeleteTextures(1, &t.id);
+        state_tex.clear();
+        states = list_save_states(gg.saves_dir);
+        for (const SaveState& s : states) {
+            Image img;
+            Texture t;
+            if (load_state_thumb(s.thumb, img.rgba, img.w, img.h)) t = make_texture(img);
+            state_tex.push_back(t);
+        }
+    };
     Capture capture;
     std::string message;           // aviso de la biblioteca (último resultado)
     std::string toast;             // aviso breve ("Guardado")
@@ -442,7 +465,7 @@ int main(int, char**) {
         toast_time = 2.5f;
     };
     auto saved = [&](bool ok, const std::string& err) {
-        notify(ok ? "Guardado · se aplica la próxima vez que abras el juego" : err);
+        notify(ok ? T("Guardado · se aplica la próxima vez que abras el juego") : err);
     };
     // Guarda una sección en el juego abierto y, si esa sección es "igual en los 3 juegos",
     // también en los otros juegos instalados (el mouse, solo en los que tienen mouse 1:1).
@@ -462,6 +485,7 @@ int main(int, char**) {
         selected = i;
         settings = load_game_settings(collection.games[i]);
         cards = read_memory_cards(collection.games[i]);
+        reload_states(collection.games[i]);
         section = sec;
         capture = {};
         in_game_screen = true;
@@ -506,11 +530,14 @@ int main(int, char**) {
         save_state(state_file, collection);
         CloseHandle(proc);
         refresh_game(collection, g);
-        if (in_game_screen) cards = read_memory_cards(g);
+        if (in_game_screen) {
+            cards = read_memory_cards(g);
+            reload_states(g);
+        }
         message = (code == 0)
-            ? g.title + " se cerró."
-            : g.title + " terminó con código " + std::to_string(code) +
-              ". Si fue un crash, el reporte queda en " + path_to_utf8(g.build_dir) +
+            ? g.title + T(" se cerró.")
+            : g.title + T(" terminó con código ") + std::to_string(code) +
+              T(". Si fue un crash, el reporte queda en ") + path_to_utf8(g.build_dir) +
               " (psx_crash.txt / psx_last_run_report.json).";
         SDL_ShowWindow(window);
         SDL_RaiseWindow(window);
@@ -521,7 +548,7 @@ int main(int, char**) {
         input_cooldown = 15;
 #else
         (void)g;
-        message = "Lanzar juegos solo está implementado en Windows.";
+        message = T("Lanzar juegos solo está implementado en Windows.");
 #endif
     };
 
@@ -615,8 +642,8 @@ int main(int, char**) {
             if (!pick.empty() && loaded) {
                 const int n = assign_discs_from_folder(collection, utf8_to_path(pick));
                 save_state(state_file, collection);
-                notify(n > 0 ? "Encontré " + std::to_string(n) + " disco(s) de la colección"
-                             : "No encontré discos de Syphon Filter en esa carpeta");
+                notify(n > 0 ? T("Encontré ") + std::to_string(n) + T(" disco(s) de la colección")
+                             : T("No encontré discos de Syphon Filter en esa carpeta"));
                 // Instalar solo los juegos que quedaron con sus discos y aún no están instalados.
                 if (!install_screen) {
                     install_queue.clear();
@@ -700,12 +727,55 @@ int main(int, char**) {
             ImGui::TextColored(theme::kTextTitle, "SYPHON FILTER");
             ImGui::PopFont();
             ImGui::TextColored(theme::kBrand,
-                               "R E C O M P E D     ·     SF1 · SF2 · SF3 nativos para PC · mouse 1:1");
+                               T("R E C O M P E D     ·     SF1 · SF2 · SF3 nativos para PC · mouse 1:1"));
             ImGui::EndGroup();
+            if (!in_game_screen && loaded) {
+                // Biblioteca: idioma y aviso de versión nueva, arriba a la derecha.
+                static UpdateInfo update;
+                static bool has_update = false;
+                if (!has_update && poll_update(update)) has_update = true;
+                const float cw = 230 * ui;
+                const float rx = vp1.x - 28 * ui - cw;
+                ImGui::SetCursorScreenPos(ImVec2(rx, c0.y));
+                ImGui::SetNextItemWidth(cw);
+                const char* langs[] = {T("Automático (Windows)"), "Español", "English"};
+                int cur = collection.lang == "es" ? 1 : collection.lang == "en" ? 2 : 0;
+                if (ImGui::Combo("##lang", &cur, langs, 3)) {
+                    collection.lang = cur == 1 ? "es" : cur == 2 ? "en" : "auto";
+                    set_lang(lang_from_setting(collection.lang));
+                    save_state(state_file, collection);
+                }
+                ImGui::SetItemTooltip("%s", T("Idioma"));
+                ImGui::SetCursorScreenPos(ImVec2(rx, c0.y + btn_h * 0.9f + 4 * ui));
+                bool cu = collection.check_updates;
+                if (ImGui::Checkbox(T("Avisar de versiones nuevas"), &cu)) {
+                    collection.check_updates = cu;
+                    save_state(state_file, collection);
+                }
+                if (has_update && collection.check_updates) {
+                    const std::string msg = std::string(T("Hay una versión nueva: ")) + update.tag;
+                    const float bw = 130 * ui;
+                    const float tw = ImGui::CalcTextSize(msg.c_str()).x;
+                    const float x0 = rx - 24 * ui - bw - theme::kGap * ui - tw - 40 * ui;
+                    ImGui::SetCursorScreenPos(ImVec2(x0, c0.y + 6 * ui));
+                    ImGui::AlignTextToFramePadding();
+                    ImGui::TextColored(theme::kBrand, "%s", msg.c_str());
+                    ImGui::SameLine();
+                    if (ImGui::Button(T("Descargar"), ImVec2(bw, 0))) {
+#ifdef _WIN32
+                        const std::wstring w(update.url.begin(), update.url.end());
+                        ShellExecuteW(nullptr, L"open", w.c_str(), nullptr, nullptr, SW_SHOWNORMAL);
+#endif
+                    }
+                    ImGui::SameLine();
+                    if (ImGui::SmallButton("x")) has_update = false;
+                    ImGui::SetItemTooltip("%s", T("Cerrar"));
+                }
+            }
             if (in_game_screen && loaded) {
                 const float bw = 200 * ui;
                 ImGui::SetCursorScreenPos(ImVec2(vp1.x - 28 * ui - bw, c0.y + (logo - btn_h) / 2));
-                if (ImGui::Button("<  Biblioteca", ImVec2(bw, btn_h)) ||
+                if (ImGui::Button(T("<  Biblioteca"), ImVec2(bw, btn_h)) ||
                     (accept_keys && (ImGui::IsKeyPressed(ImGuiKey_Escape, false) ||
                                      ImGui::IsKeyPressed(ImGuiKey_GamepadFaceRight, false)))) {
                     in_game_screen = false;
@@ -725,11 +795,11 @@ int main(int, char**) {
             ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(30 * ui, 26 * ui));
             ImGui::BeginChild("crash", ImVec2(0, 0), ImGuiChildFlags_AlwaysUseWindowPadding);
             ImGui::PopStyleVar();
-            section_heading(font_card, (g.title + " se cerró por un error").c_str(), pal.accent);
+            section_heading(font_card, (g.title + T(" se cerró por un error")).c_str(), pal.accent);
             ImGui::PushStyleColor(ImGuiCol_Text, ImGui::GetStyleColorVec4(ImGuiCol_TextDisabled));
-            ImGui::TextWrapped("Tus partidas de la memory card están a salvo. Puedes volver a jugar; si el "
+            ImGui::TextWrapped(T("Tus partidas de la memory card están a salvo. Puedes volver a jugar; si el "
                                "error se repite en el mismo lugar, copia el reporte y compártelo para "
-                               "que se pueda corregir.");
+                               "que se pueda corregir."));
             ImGui::PopStyleColor();
             ImGui::Spacing();
             auto row = [&](const char* label, const std::string& val) {
@@ -741,33 +811,33 @@ int main(int, char**) {
             if (crash.exit_code != 0) {
                 char hex[32];
                 std::snprintf(hex, sizeof hex, "0x%08llX", (unsigned long long)crash.exit_code & 0xFFFFFFFFull);
-                row("Código de salida", hex);
+                row(T("Código de salida"), hex);
             }
-            row("Motivo", crash.reason);
-            row("Origen", crash.exit_origin);
-            row("Cuadro", crash.frame);
-            row("Última función", crash.last_func);
+            row(T("Motivo"), crash.reason);
+            row(T("Origen"), crash.exit_origin);
+            row(T("Cuadro"), crash.frame);
+            row(T("Última función"), crash.last_func);
             row("Build", crash.build);
             ImGui::Spacing();
-            ImGui::TextColored(theme::kTextMeta, "Detalle del runtime (psx_crash.txt)");
+            ImGui::TextColored(theme::kTextMeta, T("Detalle del runtime (psx_crash.txt)"));
             ImGui::BeginChild("crash_text", ImVec2(0, -btn_h - 20 * ui), ImGuiChildFlags_Borders);
             if (crash.crash_text.empty())
-                ImGui::TextDisabled("El juego no dejó detalle: terminó con un código de error.");
+                ImGui::TextDisabled(T("El juego no dejó detalle: terminó con un código de error."));
             else
                 ImGui::TextWrapped("%s", crash.crash_text.c_str());
             ImGui::EndChild();
-            if (ImGui::Button("Copiar reporte", ImVec2(220 * ui, btn_h))) {
+            if (ImGui::Button(T("Copiar reporte"), ImVec2(220 * ui, btn_h))) {
                 SDL_SetClipboardText(crash.summary().c_str());
-                notify("Reporte copiado: pégalo donde pidas ayuda");
+                notify(T("Reporte copiado: pégalo donde pidas ayuda"));
             }
             ImGui::SameLine();
 #ifdef _WIN32
-            if (ImGui::Button("Abrir carpeta", ImVec2(200 * ui, btn_h)))
+            if (ImGui::Button(T("Abrir carpeta"), ImVec2(200 * ui, btn_h)))
                 ShellExecuteW(nullptr, L"open", utf8_to_path(crash.folder).wstring().c_str(), nullptr,
                               nullptr, SW_SHOWNORMAL);
             ImGui::SameLine();
 #endif
-            if (ImGui::Button("Volver a la biblioteca", ImVec2(260 * ui, btn_h)) ||
+            if (ImGui::Button(T("Volver a la biblioteca"), ImVec2(260 * ui, btn_h)) ||
                 (accept_keys && (ImGui::IsKeyPressed(ImGuiKey_Escape, false) ||
                                  ImGui::IsKeyPressed(ImGuiKey_GamepadFaceRight, false)))) {
                 crash_game = -1;
@@ -794,19 +864,19 @@ int main(int, char**) {
             ImGui::BeginChild("install", ImVec2(0, 0), ImGuiChildFlags_AlwaysUseWindowPadding);
             ImGui::PopStyleVar();
             {
-                std::string head = "Instalando " + g.title;
+                std::string head = T("Instalando ") + g.title;
                 if (install_total > 1)
-                    head += "  (" + std::to_string(install_total - (int)install_queue.size()) + " de " +
+                    head += "  (" + std::to_string(install_total - (int)install_queue.size()) + T(" de ") +
                             std::to_string(install_total) + ")";
                 section_heading(font_card, head.c_str(), pal.accent);
             }
             ImGui::PushStyleColor(ImGuiCol_Text, ImGui::GetStyleColorVec4(ImGuiCol_TextDisabled));
-            ImGui::TextWrapped("El juego se genera desde tu propio disco y se compila en tu PC (nada del "
-                               "juego viene en la descarga). Se hace una sola vez.");
+            ImGui::TextWrapped(T("El juego se genera desde tu propio disco y se compila en tu PC (nada del "
+                               "juego viene en la descarga). Se hace una sola vez."));
             ImGui::PopStyleColor();
             ImGui::Spacing();
-            static const char* const kSteps[] = {"Herramientas de compilación", "Generar desde tu disco",
-                                                 "Compilar el juego"};
+            const char* const kSteps[] = {T("Herramientas de compilación"), T("Generar desde tu disco"),
+                                                 T("Compilar el juego")};
             for (int k = 0; k < Installer::kStepCount; ++k) {
                 const bool done_k = st.ok || k < st.step;
                 const bool cur = !st.done && k == st.step;
@@ -827,13 +897,13 @@ int main(int, char**) {
             for (const auto& l : st.log_tail) ImGui::TextDisabled("%s", l.c_str());
             ImGui::EndChild();
             if (!st.done) {
-                if (ImGui::Button("Cancelar", ImVec2(200 * ui, btn_h))) installer.cancel();
+                if (ImGui::Button(T("Cancelar"), ImVec2(200 * ui, btn_h))) installer.cancel();
                 ImGui::SameLine();
-                ImGui::TextDisabled("Puedes dejarlo corriendo: tarda varios minutos.");
+                ImGui::TextDisabled(T("Puedes dejarlo corriendo: tarda varios minutos."));
             } else {
                 if (st.ok) {
                     ImGui::PushStyleColor(ImGuiCol_Button, ImGui::ColorConvertU32ToFloat4(pal.band_top));
-                    if (ImGui::Button("JUGAR", ImVec2(240 * ui, btn_h))) {
+                    if (ImGui::Button(T("JUGAR"), ImVec2(240 * ui, btn_h))) {
                         refresh_game(collection, g);
                         install_screen = false;
                         installer.clear();
@@ -843,12 +913,12 @@ int main(int, char**) {
                     ImGui::SameLine();
                 }
 #ifdef _WIN32
-                if (!st.ok && ImGui::Button("Ver log", ImVec2(160 * ui, btn_h)))
+                if (!st.ok && ImGui::Button(T("Ver log"), ImVec2(160 * ui, btn_h)))
                     ShellExecuteW(nullptr, L"open", utf8_to_path(st.log_file).wstring().c_str(), nullptr,
                                   nullptr, SW_SHOWNORMAL);
                 if (!st.ok) ImGui::SameLine();
 #endif
-                if (ImGui::Button("Volver a la biblioteca", ImVec2(260 * ui, btn_h))) {
+                if (ImGui::Button(T("Volver a la biblioteca"), ImVec2(260 * ui, btn_h))) {
                     refresh_game(collection, g);
                     install_screen = false;
                     installer.clear();
@@ -929,23 +999,23 @@ int main(int, char**) {
                 ImGui::SetCursorPosX(pad);
                 std::string meta = std::to_string(g.year) + " · " + g.region;
                 if (!g.revision.empty()) meta += " " + g.revision;
-                if (g.discs.size() > 1) meta += " · " + std::to_string(g.discs.size()) + " discos";
+                if (g.discs.size() > 1) meta += " · " + std::to_string(g.discs.size()) + T(" discos");
                 ImGui::TextColored(theme::kTextMeta, "%s", meta.c_str());
 
                 ImGui::SetCursorPos(ImVec2(pad, band + 14 * ui));
                 ImGui::BeginGroup();
-                status_line(g.installed(), !g.installed() ? "No instalado"
-                                : g.build_dir.filename() == "build-release" ? "Listo para jugar"
-                                                                             : "Listo (build de diagnóstico)");
+                status_line(g.installed(), !g.installed() ? T("No instalado")
+                                : g.build_dir.filename() == "build-release" ? T("Listo para jugar")
+                                                                             : T("Listo (build de diagnóstico)"));
                 for (size_t d = 0; d < g.discs.size(); ++d) {
                     const DiscStatus& ds = g.discs[d];
-                    std::string label = (g.discs.size() > 1 ? "Disco " + std::to_string(d + 1) + ": " : "Disco: ");
+                    std::string label = (g.discs.size() > 1 ? T("Disco ") + std::to_string(d + 1) + ": " : T("Disco: "));
                     if (ds.ok())
                         label += ds.probe.serial;
                     else if (ds.probe.readable)
-                        label += "serial " + ds.probe.serial + " (esperado " + ds.expected_serial + ")";
+                        label += T("serial ") + ds.probe.serial + T(" (esperado ") + ds.expected_serial + ")";
                     else
-                        label += ds.probe.error.empty() ? "no verificado" : ds.probe.error;
+                        label += ds.probe.error.empty() ? T("no verificado") : ds.probe.error;
                     status_line(ds.ok(), label.c_str());
                 }
                 {
@@ -963,7 +1033,7 @@ int main(int, char**) {
                 ImGui::PushStyleColor(ImGuiCol_Button, ImGui::ColorConvertU32ToFloat4(pal.band_top));
                 ImGui::PushStyleColor(ImGuiCol_ButtonHovered,
                                       ImGui::ColorConvertU32ToFloat4(theme::with_alpha(pal.accent, 0.55f)));
-                if (ImGui::Button(g.installed() ? "JUGAR" : "INSTALAR", ImVec2(bw, btn_h)) ||
+                if (ImGui::Button(g.installed() ? T("JUGAR") : T("INSTALAR"), ImVec2(bw, btn_h)) ||
                     (is_sel && accept_keys && g.discs_ok() &&   // el atajo respeta el botón deshabilitado
                      (ImGui::IsKeyPressed(ImGuiKey_Enter, false) ||
                       ImGui::IsKeyPressed(ImGuiKey_GamepadFaceDown, false)))) {
@@ -982,12 +1052,12 @@ int main(int, char**) {
                 ImGui::SetCursorPosX(pad);
                 ImGui::BeginDisabled(!g.installed());
                 const float half = (bw - theme::kGap * ui) / 2;
-                if (ImGui::Button("Configurar", ImVec2(half, btn_h)) ||
+                if (ImGui::Button(T("Configurar"), ImVec2(half, btn_h)) ||
                     (is_sel && accept_keys && g.installed() &&
                      ImGui::IsKeyPressed(ImGuiKey_GamepadFaceUp, false)))
                     open_game_screen(i, kVideo);
                 ImGui::SameLine(0, theme::kGap * ui);
-                if (ImGui::Button("Partidas", ImVec2(half, btn_h))) open_game_screen(i, kSaves);
+                if (ImGui::Button(T("Partidas"), ImVec2(half, btn_h))) open_game_screen(i, kSaves);
                 ImGui::EndDisabled();
                 ImGui::EndChild();
                 ImGui::PopID();
@@ -998,7 +1068,7 @@ int main(int, char**) {
             bool any_missing = false;
             for (const auto& g : collection.games) any_missing |= !g.discs_ok();
             if (any_missing) ImGui::PushStyleColor(ImGuiCol_Button, ImVec4(0.35f, 0.22f, 0.10f, 1));
-            if (ImGui::Button("Carpeta de mis discos...")) {
+            if (ImGui::Button(T("Carpeta de mis discos..."))) {
                 const std::string def = collection.discs_dir;
                 SDL_ShowOpenFolderDialog(
                     [](void*, const char* const* list, int) {
@@ -1010,18 +1080,18 @@ int main(int, char**) {
                     nullptr, window, def.empty() ? nullptr : def.c_str(), false);
             }
             if (any_missing) ImGui::PopStyleColor();
-            ImGui::SetItemTooltip("Elige la carpeta donde tienes tus .cue/.bin: el launcher reconoce "
-                                  "cada disco por su serial.");
+            ImGui::SetItemTooltip(T("Elige la carpeta donde tienes tus .cue/.bin: el launcher reconoce "
+                                  "cada disco por su serial."));
             ImGui::SameLine(0, 18 * ui);
-            if (ImGui::Checkbox("Cerrar el launcher al abrir un juego", &collection.close_on_play))
+            if (ImGui::Checkbox(T("Cerrar el launcher al abrir un juego"), &collection.close_on_play))
                 save_state(state_file, collection);
             ImGui::SameLine(0, 24 * ui);
             if (!message.empty())
                 ImGui::TextColored(theme::kTextMeta, "%s", message.c_str());
             else if (any_missing)
-                ImGui::TextColored(theme::kWarn, "Elige la carpeta donde tienes tus discos para empezar.");
+                ImGui::TextColored(theme::kWarn, T("Elige la carpeta donde tienes tus discos para empezar."));
             else
-                ImGui::TextDisabled("Flechas o clic: elegir · Enter / A: jugar · Y: configurar");
+                ImGui::TextDisabled(T("Flechas o clic: elegir · Enter / A: jugar · Y: configurar"));
         } else {
             // ================= JUEGO: CONFIGURACIÓN =================
             GameEntry& g = collection.games[selected];
@@ -1073,7 +1143,7 @@ int main(int, char**) {
                     ImGui::PushFont(font_side);
                     if (cur) ImGui::PushStyleColor(ImGuiCol_Text, ImGui::ColorConvertU32ToFloat4(pal.accent));
                     ImGui::PushStyleVar(ImGuiStyleVar_SelectableTextAlign, ImVec2(0.0f, 0.5f));
-                    if (ImGui::Selectable((std::string("     ") + kSectionNames[s]).c_str(), cur,
+                    if (ImGui::Selectable((std::string("     ") + T(kSectionNames[s])).c_str(), cur,
                                           0, ImVec2(0, item_h))) {
                         section = s;
                         capture = {};
@@ -1090,13 +1160,13 @@ int main(int, char**) {
 
                 if (ImGui::GetCursorPosY() <= hint_y) {   // si aun así no cabe, la ayuda se omite
                     ImGui::SetCursorPosY(hint_y);
-                    ImGui::TextDisabled("LB / RB: cambiar sección");
+                    ImGui::TextDisabled(T("LB / RB: cambiar sección"));
                 }
                 ImGui::BeginDisabled(!g.installed() || !g.discs_ok());
                 ImGui::PushStyleColor(ImGuiCol_Button, ImGui::ColorConvertU32ToFloat4(pal.band_top));
                 ImGui::PushStyleColor(ImGuiCol_ButtonHovered,
                                       ImGui::ColorConvertU32ToFloat4(theme::with_alpha(pal.accent, 0.55f)));
-                if (ImGui::Button("JUGAR", ImVec2(-1, btn_h))) play(g);
+                if (ImGui::Button(T("JUGAR"), ImVec2(-1, btn_h))) play(g);
                 ImGui::PopStyleColor(2);
                 ImGui::EndDisabled();
             }
@@ -1116,11 +1186,11 @@ int main(int, char**) {
             switch (section) {
             case kVideo: {
                 VideoSettings& v = settings.video;
-                section_heading(font_card, "Gráficos", pal.accent);
+                section_heading(font_card, T("Gráficos"), pal.accent);
                 {
                     bool sh = collection.share[kShareVideo];
-                    if (set_check("Igual en los 3 juegos", "Si está activado, lo que cambies aquí se guarda en los tres juegos."
-                                   " Desactívalo para que este juego tenga lo suyo.", &sh)) {
+                    if (set_check(T("Igual en los 3 juegos"), T("Si está activado, lo que cambies aquí se guarda en los tres juegos."
+                                   " Desactívalo para que este juego tenga lo suyo."), &sh)) {
                         collection.share[kShareVideo] = sh;
                         save_state(state_file, collection);
                         if (sh) {   // al activarla, los otros juegos quedan como este
@@ -1155,9 +1225,9 @@ int main(int, char**) {
                 fiel(pf);
                 mejorado(pm);
                 const int cur_preset = same(v, pm) ? 2 : same(v, pf) ? 1 : 0;
-                group_heading("Estilo");
+                group_heading(T("Estilo"));
                 ImGui::AlignTextToFramePadding();
-                ImGui::TextUnformatted("Preset");
+                ImGui::TextUnformatted(T("Preset"));
                 ImGui::SameLine(theme::kLabelW * ui);
                 const float pw = (theme::kControlW * ui - theme::kGap * ui) / 2;
                 auto preset_btn = [&](const char* label, int id) {
@@ -1167,54 +1237,54 @@ int main(int, char**) {
                     if (on) ImGui::PopStyleColor();
                     return hit;
                 };
-                if (preset_btn("Fiel (como la PS1)", 1)) { fiel(v); ch = true; }
-                ImGui::SetItemTooltip("Resolución original, sin filtros y con efecto de TV de tubo.");
+                if (preset_btn(T("Fiel (como la PS1)"), 1)) { fiel(v); ch = true; }
+                ImGui::SetItemTooltip(T("Resolución original, sin filtros y con efecto de TV de tubo."));
                 ImGui::SameLine(0, theme::kGap * ui);
-                if (preset_btn("Mejorado", 2)) { mejorado(v); ch = true; }
-                ImGui::SetItemTooltip("4x, bordes y texturas suaves, polígonos sin temblor.");
+                if (preset_btn(T("Mejorado"), 2)) { mejorado(v); ch = true; }
+                ImGui::SetItemTooltip(T("4x, bordes y texturas suaves, polígonos sin temblor."));
                 ImGui::SetCursorPosX(ImGui::GetCursorPosX() + theme::kLabelW * ui);
-                ImGui::TextDisabled("%s", cur_preset == 0 ? "Personalizado: ajustaste opciones a mano."
-                                    : "Puedes ajustar cada opción abajo.");
-                group_heading("Imagen");
-                static const char* const kSs[] = {"1x (nativa, 240p)", "2x (480p)", "3x (720p)", "4x (960p)"};
+                ImGui::TextDisabled("%s", cur_preset == 0 ? T("Personalizado: ajustaste opciones a mano.")
+                                    : T("Puedes ajustar cada opción abajo."));
+                group_heading(T("Imagen"));
+                const char* const kSs[] = {T("1x (nativa, 240p)"), "2x (480p)", "3x (720p)", "4x (960p)"};
                 int ss = std::clamp(v.supersampling, 1, 4) - 1;
-                if (set_combo("Resolución interna", "Cuántas veces la resolución original de la PS1 se "
-                              "dibuja el 3D. 4x es lo más nítido.", &ss, kSs, 4)) {
+                if (set_combo(T("Resolución interna"), T("Cuántas veces la resolución original de la PS1 se "
+                              "dibuja el 3D. 4x es lo más nítido."), &ss, kSs, 4)) {
                     v.supersampling = ss + 1;
                     ch = true;
                 }
-                ch |= set_check("Suavizado de bordes", "Antialiasing de la imagen final.", &v.antialiasing);
-                static const char* const kTex[] = {"Nítido (como en la consola)", "Suave (bilineal)"};
+                ch |= set_check(T("Suavizado de bordes"), T("Antialiasing de la imagen final."), &v.antialiasing);
+                const char* const kTex[] = {T("Nítido (como en la consola)"), T("Suave (bilineal)")};
                 int tex = v.texture_bilinear ? 1 : 0;
-                if (set_combo("Filtro de texturas", nullptr, &tex, kTex, 2)) {
+                if (set_combo(T("Filtro de texturas"), nullptr, &tex, kTex, 2)) {
                     v.texture_bilinear = tex == 1;
                     ch = true;
                 }
-                static const char* const kFmv[] = {"Nítido", "Suave (bilineal)", "Afilado", "Bicúbico"};
-                ch |= set_combo("Filtro de videos (FMV)", "Cómo se escalan los videos del juego.",
+                const char* const kFmv[] = {T("Nítido"), T("Suave (bilineal)"), T("Afilado"), T("Bicúbico")};
+                ch |= set_combo(T("Filtro de videos (FMV)"), T("Cómo se escalan los videos del juego."),
                                 &v.fmv_filter, kFmv, 4);
-                group_heading("Precisión 3D");
-                ch |= set_check("Corrección de geometría", "Quita el temblor de los polígonos típico "
-                                "de la PS1.", &v.geometry_correction);
-                ch |= set_check("Texturas con perspectiva", "Las texturas dejan de deformarse al "
-                                "acercarse a la cámara.", &v.perspective_texturing);
-                group_heading("Avanzado");
-                static const char* const kRen[] = {"Software", "OpenGL", "Vulkan"};
-                ch |= set_combo("Renderizador", "OpenGL es el probado con los tres juegos.",
+                group_heading(T("Precisión 3D"));
+                ch |= set_check(T("Corrección de geometría"), T("Quita el temblor de los polígonos típico "
+                                "de la PS1."), &v.geometry_correction);
+                ch |= set_check(T("Texturas con perspectiva"), T("Las texturas dejan de deformarse al "
+                                "acercarse a la cámara."), &v.perspective_texturing);
+                group_heading(T("Avanzado"));
+                const char* const kRen[] = {"Software", "OpenGL", "Vulkan"};
+                ch |= set_combo(T("Renderizador"), T("OpenGL es el probado con los tres juegos."),
                                 &v.renderer, kRen, 3);
-                ch |= set_check("Interpolación de cuadros", "Experimental: más fluidez creando "
-                                "cuadros intermedios. Puede causar artefactos.", &v.frame_interpolation);
+                ch |= set_check(T("Interpolación de cuadros"), T("Experimental: más fluidez creando "
+                                "cuadros intermedios. Puede causar artefactos."), &v.frame_interpolation);
                 if (ch) saved(save_shared(kShareVideo, [&](const GameEntry& t_, std::string& e_) { return save_video(t_, v, e_); }, err), err);
                 break;
             }
             case kDisplay: {
                 VideoSettings& v = settings.video;
                 WidescreenSettings& w = settings.widescreen;
-                section_heading(font_card, "Pantalla", pal.accent);
+                section_heading(font_card, T("Pantalla"), pal.accent);
                 {
                     bool sh = collection.share[kShareVideo];
-                    if (set_check("Igual en los 3 juegos", "Ventana y filtros iguales en los tres (va junto con Gráficos)."
-                                   " La pantalla ancha es aparte para cada juego.", &sh)) {
+                    if (set_check(T("Igual en los 3 juegos"), T("Ventana y filtros iguales en los tres (va junto con Gráficos)."
+                                   " La pantalla ancha es aparte para cada juego."), &sh)) {
                         collection.share[kShareVideo] = sh;
                         save_state(state_file, collection);
                         if (sh) {   // al activarla, los otros juegos quedan como este
@@ -1223,36 +1293,36 @@ int main(int, char**) {
                         }
                     }
                 }
-                group_heading("Ventana");
-                static const char* const kFs[] = {"Ventana", "Pantalla completa", "Pantalla completa exclusiva"};
-                bool chv = set_combo("Modo", "Alt+Enter también alterna dentro del juego.",
+                group_heading(T("Ventana"));
+                const char* const kFs[] = {T("Ventana"), T("Pantalla completa"), T("Pantalla completa exclusiva")};
+                bool chv = set_combo(T("Modo"), T("Alt+Enter también alterna dentro del juego."),
                                      &v.fullscreen, kFs, 3);
-                chv |= set_slider_int("Ancho de la ventana", "Solo en modo ventana. El alto sigue "
-                                      "la proporción de la imagen.", &v.window_width, 640, 3840, "%d px");
-                group_heading("Pantalla ancha");
+                chv |= set_slider_int(T("Ancho de la ventana"), T("Solo en modo ventana. El alto sigue "
+                                      "la proporción de la imagen."), &v.window_width, 640, 3840, "%d px");
+                group_heading(T("Pantalla ancha"));
                 if (!w.available) {
-                    row_label("Pantalla ancha");
-                    ImGui::TextDisabled("Este juego no trae el mod de pantalla ancha.");
+                    row_label(T("Pantalla ancha"));
+                    ImGui::TextDisabled(T("Este juego no trae el mod de pantalla ancha."));
                 } else {
-                    bool chw = set_check("Pantalla ancha", "Muestra más escenario a los lados en vez "
-                                         "de estirar la imagen.", &w.enabled);
-                    static const char* const kAr[] = {"16:9", "21:9 (ultrawide)"};
+                    bool chw = set_check(T("Pantalla ancha"), T("Muestra más escenario a los lados en vez "
+                                         "de estirar la imagen."), &w.enabled);
+                    const char* const kAr[] = {"16:9", "21:9 (ultrawide)"};
                     int ar = w.ultrawide ? 1 : 0;
                     ImGui::BeginDisabled(!w.enabled);
-                    if (set_combo("Proporción", nullptr, &ar, kAr, 2)) {
+                    if (set_combo(T("Proporción"), nullptr, &ar, kAr, 2)) {
                         w.ultrawide = ar == 1;
                         chw = true;
                     }
                     ImGui::EndDisabled();
                     if (chw) saved(save_widescreen(g, w, err), err);
                 }
-                group_heading("Estilo de TV");
-                static const char* const kCrt[] = {"Ninguno (imagen limpia)", "CRT", "Compuesto", "Trinitron"};
-                chv |= set_combo("Filtro de pantalla", "Simula un televisor de la época.",
+                group_heading(T("Estilo de TV"));
+                const char* const kCrt[] = {T("Ninguno (imagen limpia)"), "CRT", T("Compuesto"), "Trinitron"};
+                chv |= set_combo(T("Filtro de pantalla"), T("Simula un televisor de la época."),
                                  &v.crt_filter, kCrt, 4);
-                chv |= set_check("Líneas de escaneo", nullptr, &v.scanlines);
+                chv |= set_check(T("Líneas de escaneo"), nullptr, &v.scanlines);
                 ImGui::BeginDisabled(!v.scanlines);
-                chv |= set_slider_float("Intensidad de las líneas", nullptr, &v.scanline_strength,
+                chv |= set_slider_float(T("Intensidad de las líneas"), nullptr, &v.scanline_strength,
                                         0.0f, 1.0f, "%.2f");
                 ImGui::EndDisabled();
                 if (chv) saved(save_shared(kShareVideo, [&](const GameEntry& t_, std::string& e_) { return save_video(t_, v, e_); }, err), err);
@@ -1260,11 +1330,11 @@ int main(int, char**) {
             }
             case kAudio: {
                 AudioSettings& a = settings.audio;
-                section_heading(font_card, "Audio", pal.accent);
+                section_heading(font_card, T("Audio"), pal.accent);
                 {
                     bool sh = collection.share[kShareAudio];
-                    if (set_check("Igual en los 3 juegos", "Si está activado, lo que cambies aquí se guarda en los tres juegos."
-                                   " Desactívalo para que este juego tenga lo suyo.", &sh)) {
+                    if (set_check(T("Igual en los 3 juegos"), T("Si está activado, lo que cambies aquí se guarda en los tres juegos."
+                                   " Desactívalo para que este juego tenga lo suyo."), &sh)) {
                         collection.share[kShareAudio] = sh;
                         save_state(state_file, collection);
                         if (sh) {   // al activarla, los otros juegos quedan como este
@@ -1273,20 +1343,20 @@ int main(int, char**) {
                         }
                     }
                 }
-                bool ch = set_slider_int("Volumen", nullptr, &a.volume, 0, 100, "%d %%");
-                ch |= set_check("Audio de alta calidad", "Interpolación más fina del chip de sonido "
-                                "(SPU). Usa un poco más de CPU.", &a.spu_hq);
+                bool ch = set_slider_int(T("Volumen"), nullptr, &a.volume, 0, 100, "%d %%");
+                ch |= set_check(T("Audio de alta calidad"), T("Interpolación más fina del chip de sonido "
+                                "(SPU). Usa un poco más de CPU."), &a.spu_hq);
                 if (ch) saved(save_shared(kShareAudio, [&](const GameEntry& t_, std::string& e_) { return save_audio(t_, a, e_); }, err), err);
                 break;
             }
             case kControls: {
                 ControlSettings& c = settings.controls;
                 static int table_hover = -1;   // fila de la tabla bajo el puntero (frame anterior)
-                section_heading(font_card, "Controles", pal.accent);
+                section_heading(font_card, T("Controles"), pal.accent);
                 {
                     bool sh = collection.share[kShareControls];
-                    if (set_check("Igual en los 3 juegos", "Si está activado, lo que cambies aquí se guarda en los tres juegos."
-                                   " Desactívalo para que este juego tenga lo suyo.", &sh)) {
+                    if (set_check(T("Igual en los 3 juegos"), T("Si está activado, lo que cambies aquí se guarda en los tres juegos."
+                                   " Desactívalo para que este juego tenga lo suyo."), &sh)) {
                         collection.share[kShareControls] = sh;
                         save_state(state_file, collection);
                         if (sh) {   // al activarla, los otros juegos quedan como este
@@ -1296,24 +1366,24 @@ int main(int, char**) {
                     }
                 }
                 ImGui::PushStyleColor(ImGuiCol_Text, ImGui::GetStyleColorVec4(ImGuiCol_TextDisabled));
-                ImGui::TextWrapped("Así se juega con teclado y mouse. Clic en una tecla del esquema (o en "
-                                   "la tabla) y aprieta la tecla nueva. Esc cancela; Retroceso la deja libre.");
+                ImGui::TextWrapped(T("Así se juega con teclado y mouse. Clic en una tecla del esquema (o en "
+                                   "la tabla) y aprieta la tecla nueva. Esc cancela; Retroceso la deja libre."));
                 ImGui::PopStyleColor();
                 ImGui::Spacing();
                 const ControlsMapResult map = draw_controls_map(
-                    c, pal, ui, font_side, table_hover, capture.kind == 1 ? capture.button : -1);
+                    c, settings.mouse, pal, ui, font_side, table_hover, capture.kind == 1 ? capture.button : -1);
                 if (map.clicked >= 0 && capture.kind == 0) capture = {1, map.clicked};
                 ImGui::Spacing();
-                ImGui::TextDisabled("Los botones y la rueda del mouse son fijos. La sensibilidad está en la sección Mouse.");
+                ImGui::TextDisabled(T("Los botones del mouse se asignan en la sección Mouse; la rueda cambia de arma."));
                 ImGui::Spacing();
 
                 int hover_now = -1;
                 const float col = 200 * ui;
                 if (ImGui::BeginTable("binds", 4, ImGuiTableFlags_RowBg | ImGuiTableFlags_PadOuterX)) {
-                    ImGui::TableSetupColumn("Acción en el juego", ImGuiTableColumnFlags_WidthStretch);
+                    ImGui::TableSetupColumn(T("Acción en el juego"), ImGuiTableColumnFlags_WidthStretch);
                     ImGui::TableSetupColumn("PS1", ImGuiTableColumnFlags_WidthFixed, 90 * ui);
-                    ImGui::TableSetupColumn("Teclado", ImGuiTableColumnFlags_WidthFixed, col);
-                    ImGui::TableSetupColumn("Mando", ImGuiTableColumnFlags_WidthFixed, col);
+                    ImGui::TableSetupColumn(T("Teclado"), ImGuiTableColumnFlags_WidthFixed, col);
+                    ImGui::TableSetupColumn(T("Mando"), ImGuiTableColumnFlags_WidthFixed, col);
                     ImGui::TableHeadersRow();
                     for (int b = 0; b < kPadButtonCount; ++b) {
                         ImGui::PushID(b);
@@ -1323,11 +1393,11 @@ int main(int, char**) {
                         ImGui::TableNextColumn();
                         ImGui::AlignTextToFramePadding();
                         const bool unused = kPadButtons[b].short_action[0] == 0;
-                        if (unused) ImGui::TextDisabled("%s", kPadButtons[b].action);
-                        else ImGui::TextUnformatted(kPadButtons[b].action);
+                        if (unused) ImGui::TextDisabled("%s", T(kPadButtons[b].action));
+                        else ImGui::TextUnformatted(T(kPadButtons[b].action));
                         ImGui::TableNextColumn();
                         ImGui::AlignTextToFramePadding();
-                        ImGui::TextDisabled("%s", kPadButtons[b].label);
+                        ImGui::TextDisabled("%s", T(kPadButtons[b].label));
                         for (int kind = 1; kind <= 2; ++kind) {
                             ImGui::TableNextColumn();
                             const std::string& val = kind == 1 ? c.keyboard[b] : c.gamepad[b];
@@ -1336,8 +1406,8 @@ int main(int, char**) {
                             if (kind == 1 && val != "None")
                                 for (int o = 0; o < kPadButtonCount; ++o)
                                     if (o != b && c.keyboard[o] == val) dup = 1;
-                            std::string text = waiting ? (kind == 1 ? "Aprieta una tecla..." : "Aprieta un botón...")
-                                             : kind == 1 ? (val == "None" ? "Sin asignar" : val)
+                            std::string text = waiting ? (kind == 1 ? T("Aprieta una tecla...") : T("Aprieta un botón..."))
+                                             : kind == 1 ? (val == "None" ? T("Sin asignar") : val)
                                                          : pad_source_label(val);
                             if (waiting) ImGui::PushStyleColor(ImGuiCol_Button, ImGui::ColorConvertU32ToFloat4(pal.band_top));
                             if (dup) ImGui::PushStyleColor(ImGuiCol_Text, theme::kWarn);
@@ -1348,7 +1418,7 @@ int main(int, char**) {
                             ImGui::PopID();
                             if (dup) {
                                 ImGui::PopStyleColor();
-                                ImGui::SetItemTooltip("Esta tecla también está asignada a otra acción.");
+                                ImGui::SetItemTooltip(T("Esta tecla también está asignada a otra acción."));
                             }
                             if (waiting) ImGui::PopStyleColor();
                         }
@@ -1358,7 +1428,7 @@ int main(int, char**) {
                 }
                 table_hover = hover_now;
                 ImGui::Spacing();
-                if (ImGui::Button("Restaurar controles por defecto")) {
+                if (ImGui::Button(T("Restaurar controles por defecto"))) {
                     for (int b = 0; b < kPadButtonCount; ++b) {
                         c.keyboard[b] = kPadButtons[b].def_key;
                         c.gamepad[b] = kPadButtons[b].def_pad;
@@ -1366,16 +1436,16 @@ int main(int, char**) {
                     std::string err;
                     saved(save_shared(kShareControls, [&](const GameEntry& t_, std::string& e_) { return save_controls(t_, c, e_); }, err), err);
                 }
-                ImGui::SetItemTooltip("Teclado y mando vuelven a la configuración recomendada.");
+                ImGui::SetItemTooltip(T("Teclado y mando vuelven a la configuración recomendada."));
                 break;
             }
             case kComfort: {
                 ComfortSettings& cf = settings.comfort;
-                section_heading(font_card, "Comodidad", pal.accent);
+                section_heading(font_card, T("Comodidad"), pal.accent);
                 {
                     bool sh = collection.share[kShareComfort];
-                    if (set_check("Igual en los 3 juegos", "Si está activado, lo que cambies aquí se guarda en los tres juegos."
-                                   " Desactívalo para que este juego tenga lo suyo.", &sh)) {
+                    if (set_check(T("Igual en los 3 juegos"), T("Si está activado, lo que cambies aquí se guarda en los tres juegos."
+                                   " Desactívalo para que este juego tenga lo suyo."), &sh)) {
                         collection.share[kShareComfort] = sh;
                         save_state(state_file, collection);
                         if (sh) {   // al activarla, los otros juegos quedan como este
@@ -1384,34 +1454,39 @@ int main(int, char**) {
                         }
                     }
                 }
-                ImGui::TextColored(theme::kTextMeta, "Cargas y rebobinar");
-                bool ch = set_check("Carga rápida", "Acelera las pantallas de carga. Es la forma segura: "
-                                    "el juego no nota la diferencia, solo esperas menos.", &cf.fast_loading);
+                ImGui::TextColored(theme::kTextMeta, T("Cargas y rebobinar"));
+                bool ch = set_check(T("Carga rápida"), T("Acelera las pantallas de carga. Es la forma segura: "
+                                    "el juego no nota la diferencia, solo esperas menos."), &cf.fast_loading);
                 ImGui::BeginDisabled(!cf.fast_loading);
-                ch |= set_slider_int("Velocidad de carga", "Cuántas veces más rápido cargan los niveles.",
+                ch |= set_slider_int(T("Velocidad de carga"), T("Cuántas veces más rápido cargan los niveles."),
                                      &cf.fast_loading_mult, 2, 16, "x%d");
                 ImGui::EndDisabled();
-                ch |= set_check("Rebobinar", "Guarda los últimos segundos para volver atrás con F8 si "
-                                "te matan. Usa algo más de memoria.", &cf.rewind);
+                ch |= set_check(T("Rebobinar"), T("Guarda los últimos segundos para volver atrás con F8 si "
+                                "te matan. Usa algo más de memoria."), &cf.rewind);
+                ImGui::Spacing();
+                ImGui::TextColored(theme::kTextMeta, T("Videos"));
+                ch |= set_check(T("Saltar videos"), T("Salta solos los videos (intros y escenas en video) "
+                                "apenas empiezan. Apagado por defecto: actívalo si ya los viste."),
+                                &cf.skip_fmv);
                 if (ch) {
                     std::string err;
                     saved(save_shared(kShareComfort, [&](const GameEntry& t_, std::string& e_) { return save_comfort(t_, cf, e_); }, err), err);
                 }
                 ImGui::Spacing();
                 ImGui::Spacing();
-                ImGui::TextColored(theme::kTextMeta, "Teclas dentro del juego");
+                ImGui::TextColored(theme::kTextMeta, T("Teclas dentro del juego"));
                 if (ImGui::BeginTable("hotkeys", 2, ImGuiTableFlags_RowBg | ImGuiTableFlags_PadOuterX)) {
                     ImGui::TableSetupColumn("tecla", ImGuiTableColumnFlags_WidthFixed, 160 * ui);
                     ImGui::TableSetupColumn("accion", ImGuiTableColumnFlags_WidthStretch);
-                    static const char* const kHot[][2] = {
-                        {"F7", "Guardado rápido: guardar o cargar en cualquier momento"},
-                        {"F8", "Rebobinar (si está activado arriba)"},
-                        {"F1", "Menú del juego (opciones del runtime)"},
-                        {"F9", "Avance rápido: activar / desactivar"},
-                        {"Alt+Enter", "Pantalla completa"},
-                        {"F6", "Líneas de TV (scanlines)"},
-                        {"F3", "Medidor de rendimiento (FPS)"},
-                        {"+ / - (teclado numérico)", "Volumen"},
+                    const char* const kHot[][2] = {
+                        {"F7", T("Guardado rápido: guardar o cargar en cualquier momento")},
+                        {"F8", T("Rebobinar (si está activado arriba)")},
+                        {"F1", T("Menú del juego (opciones del runtime)")},
+                        {"F9", T("Avance rápido: activar / desactivar")},
+                        {"Alt+Enter", T("Pantalla completa")},
+                        {"F6", T("Líneas de TV (scanlines)")},
+                        {"F3", T("Medidor de rendimiento (FPS)")},
+                        {T("+ / - (teclado numérico)"), T("Volumen")},
                     };
                     for (const auto& h : kHot) {
                         ImGui::TableNextRow();
@@ -1422,21 +1497,21 @@ int main(int, char**) {
                     }
                     ImGui::EndTable();
                 }
-                ImGui::TextDisabled("Las partidas de la memory card siguen funcionando igual; el guardado "
-                                    "rápido es aparte.");
+                ImGui::TextDisabled(T("Las partidas de la memory card siguen funcionando igual; el guardado "
+                                    "rápido es aparte."));
                 break;
             }
             case kMouse: {
                 MouseSettings& m = settings.mouse;
-                section_heading(font_card, "Mouse", pal.accent);
+                section_heading(font_card, T("Mouse"), pal.accent);
                 if (!m.available) {
-                    ImGui::TextWrapped("Este juego no tiene mouse 1:1 configurado.");
+                    ImGui::TextWrapped(T("Este juego no tiene mouse 1:1 configurado."));
                     break;
                 }
                 {
                     bool sh = collection.share[kShareMouse];
-                    if (set_check("Igual en los 3 juegos", "Si está activado, lo que cambies aquí se guarda en los tres juegos."
-                                   " Desactívalo para que este juego tenga lo suyo.", &sh)) {
+                    if (set_check(T("Igual en los 3 juegos"), T("Si está activado, lo que cambies aquí se guarda en los tres juegos."
+                                   " Desactívalo para que este juego tenga lo suyo."), &sh)) {
                         collection.share[kShareMouse] = sh;
                         save_state(state_file, collection);
                         if (sh) {   // al activarla, los otros juegos quedan como este
@@ -1446,31 +1521,57 @@ int main(int, char**) {
                     }
                 }
                 ImGui::PushStyleColor(ImGuiCol_Text, ImGui::GetStyleColorVec4(ImGuiCol_TextDisabled));
-                ImGui::TextWrapped("El mouse mueve la cámara y la mira directamente (1:1, sin pasar por "
-                                   "el stick). Clic derecho: apuntar · clic izquierdo: disparar.");
+                ImGui::TextWrapped(T("El mouse mueve la cámara y la mira directamente (1:1, sin pasar por "
+                                   "el stick). El botón asignado a L1 mantiene el modo apuntar."));
                 ImGui::PopStyleColor();
                 ImGui::Spacing();
-                bool ch = set_slider_float("Girar caminando", "Sensibilidad del giro del personaje "
-                                           "fuera del modo apuntar.", &m.turn, 0.10f, 3.0f, "%.2f");
-                ch |= set_slider_float("Apuntar (horizontal)", nullptr, &m.aim_yaw, 0.10f, 3.0f, "%.2f");
-                ch |= set_slider_float("Apuntar (vertical)", nullptr, &m.aim_pitch, 0.10f, 3.0f, "%.2f");
-                ch |= set_check("Invertir eje Y", "Al apuntar, mover el mouse hacia arriba mira "
-                                "hacia abajo.", &m.invert_y);
+                bool ch = set_slider_float(T("Girar caminando"), T("Sensibilidad del giro del personaje "
+                                           "fuera del modo apuntar."), &m.turn, 0.10f, 3.0f, "%.2f");
+                ch |= set_slider_float(T("Apuntar (horizontal)"), nullptr, &m.aim_yaw, 0.10f, 3.0f, "%.2f");
+                ch |= set_slider_float(T("Apuntar (vertical)"), nullptr, &m.aim_pitch, 0.10f, 3.0f, "%.2f");
+                ch |= set_check(T("Invertir eje Y"), T("Al apuntar, mover el mouse hacia arriba mira "
+                                "hacia abajo."), &m.invert_y);
+                group_heading(T("Botones del mouse"));
+                {
+                    const char* const kTargetLabels[kMouseTargetCount] = {
+                        T("Nada"), T("Cuadrado (disparar)"), T("Equis"), T("Círculo"), T("Triángulo"),
+                        T("L1 (apuntar)"), "R1", T("L2 (paso izq.)"), T("R2 (paso der.)"),
+                        T("Select (inventario)"), T("Start (pausa)"),
+                    };
+                    const char* const kButtonLabels[kMouseButtonCount] = {
+                        T("Clic izquierdo"), T("Clic derecho"), T("Clic central (rueda)"),
+                        T("Botón lateral atrás"), T("Botón lateral adelante"),
+                    };
+                    for (int i = 0; i < kMouseButtonCount; ++i) {
+                        int cur = 0;
+                        for (int t = 0; t < kMouseTargetCount; ++t)
+                            if (m.buttons[i] == kMouseTargetKeys[t]) cur = t;
+                        if (set_combo(kButtonLabels[i], nullptr, &cur, kTargetLabels, kMouseTargetCount)) {
+                            m.buttons[i] = kMouseTargetKeys[cur];
+                            ch = true;
+                        }
+                    }
+                    bool any_aim = false;
+                    for (const std::string& b_ : m.buttons) any_aim |= b_ == "l1";
+                    if (!any_aim)
+                        ImGui::TextColored(theme::kWarn, T("Ningún botón tiene L1: el mouse no podrá apuntar."));
+                    ImGui::TextDisabled(T("Los cambios de botones se aplican al abrir el juego."));
+                }
                 ImGui::SetCursorPosX(ImGui::GetCursorPosX() + theme::kLabelW * ui);
-                if (ImGui::Button("Valores por defecto")) {
+                if (ImGui::Button(T("Valores por defecto"))) {
                     const bool avail = m.available;
                     m = MouseSettings{};
                     m.available = avail;
                     ch = true;
                 }
-                ImGui::TextDisabled("Ctrl+clic en una barra para escribir el valor exacto.");
+                ImGui::TextDisabled(T("Ctrl+clic en una barra para escribir el valor exacto."));
                 if (ch) saved(save_shared(kShareMouse, [&](const GameEntry& t_, std::string& e_) { return save_mouse(t_, m, e_); }, err), err);
                 break;
             }
             case kSaves: {
-                section_heading(font_card, "Partidas", pal.accent);
+                section_heading(font_card, T("Partidas"), pal.accent);
                 ImGui::PushStyleColor(ImGuiCol_Text, ImGui::GetStyleColorVec4(ImGuiCol_TextDisabled));
-                ImGui::TextWrapped("Las memory cards de este juego. Se guardan en %s",
+                ImGui::TextWrapped(T("Las memory cards de este juego. Se guardan en %s"),
                                    path_to_utf8(g.saves_dir).c_str());
                 ImGui::PopStyleColor();
                 ImGui::Spacing();
@@ -1478,30 +1579,30 @@ int main(int, char**) {
                     const MemoryCard& mc = cards[k];
                     group_heading(("Memory card " + std::to_string(k + 1)).c_str());
                     if (!mc.exists) {
-                        ImGui::TextDisabled("Vacía (se crea al guardar por primera vez).");
+                        ImGui::TextDisabled(T("Vacía (se crea al guardar por primera vez)."));
                         continue;
                     }
-                    ImGui::TextDisabled("%d de 15 bloques libres · modificada %s", mc.free_blocks,
+                    ImGui::TextDisabled(T("%d de 15 bloques libres · modificada %s"), mc.free_blocks,
                                         date_text(mc.modified, "%d-%m-%Y %H:%M").c_str());
-                    if (mc.saves.empty()) ImGui::TextDisabled("Sin partidas guardadas.");
+                    if (mc.saves.empty()) ImGui::TextDisabled(T("Sin partidas guardadas."));
                     for (const SaveEntry& s : mc.saves) {
                         ImGui::Bullet();
                         ImGui::TextUnformatted(s.title.c_str());
                         ImGui::SameLine();
-                        ImGui::TextDisabled("(%d bloque%s)", s.blocks, s.blocks == 1 ? "" : "s");
+                        ImGui::TextDisabled(T("(%d bloque%s)"), s.blocks, s.blocks == 1 ? "" : "s");
                     }
                 }
                 ImGui::Dummy(ImVec2(0, 8 * ui));
 #ifdef _WIN32
-                if (ImGui::Button("Abrir carpeta de partidas")) open_folder(g.saves_dir);
+                if (ImGui::Button(T("Abrir carpeta de partidas"))) open_folder(g.saves_dir);
                 ImGui::SameLine();
 #endif
-                if (ImGui::Button("Actualizar")) cards = read_memory_cards(g);
+                if (ImGui::Button(T("Actualizar"))) cards = read_memory_cards(g);
                 ImGui::SameLine();
-                if (ImGui::Button("Importar partidas...")) {
+                if (ImGui::Button(T("Importar partidas..."))) {
                     static const SDL_DialogFileFilter kFilters[] = {
-                        {"Memory cards y partidas de PS1", "mcd;mcr;mc;srm;ps;ddf;gme;vgs;mem;mcs;psv;bin"},
-                        {"Todos los archivos", "*"},
+                        {T("Memory cards y partidas de PS1"), "mcd;mcr;mc;srm;ps;ddf;gme;vgs;mem;mcs;psv;bin"},
+                        {T("Todos los archivos"), "*"},
                     };
                     SDL_ShowOpenFileDialog(
                         [](void*, const char* const* list, int) {
@@ -1512,13 +1613,13 @@ int main(int, char**) {
                         },
                         nullptr, window, kFilters, 2, nullptr, false);
                 }
-                ImGui::SetItemTooltip("Trae partidas de una memory card de otro emulador (DuckStation, ePSXe, "
+                ImGui::SetItemTooltip(T("Trae partidas de una memory card de otro emulador (DuckStation, ePSXe, "
                                       "RetroArch...) o de una consola: .mcd, .mcr, .gme, .mcs, .psv...\n"
-                                      "Los save states de emuladores no sirven: solo partidas de memory card.");
+                                      "Los save states de emuladores no sirven: solo partidas de memory card."));
 
                 if (!import_list.empty()) {
                     ImGui::Dummy(ImVec2(0, 8 * ui));
-                    group_heading(("Importar desde " + import_file).c_str());
+                    group_heading((T("Importar desde ") + import_file).c_str());
                     for (size_t k = 0; k < import_list.size(); ++k) {
                         const CardSave& cs = import_list[k];
                         bool mine = false;
@@ -1529,26 +1630,26 @@ int main(int, char**) {
                         ImGui::SameLine();
                         ImGui::TextUnformatted(cs.title.c_str());
                         ImGui::SameLine();
-                        ImGui::TextDisabled("(%d bloque%s · %s)", cs.blocks, cs.blocks == 1 ? "" : "s",
+                        ImGui::TextDisabled(T("(%d bloque%s · %s)"), cs.blocks, cs.blocks == 1 ? "" : "s",
                                             cs.file.c_str());
                         if (!mine) {
                             ImGui::SameLine();
-                            ImGui::TextColored(theme::kWarn, cs.serial.empty() ? "de otro juego?" : "de otro juego");
+                            ImGui::TextColored(theme::kWarn, cs.serial.empty() ? T("de otro juego?") : T("de otro juego"));
                         }
                         ImGui::PopID();
                     }
                     ImGui::Spacing();
-                    ImGui::TextUnformatted("Copiar a:");
+                    ImGui::TextUnformatted(T("Copiar a:"));
                     ImGui::SameLine();
                     ImGui::RadioButton("Memory card 1", &import_card, 0);
                     ImGui::SameLine();
                     ImGui::RadioButton("Memory card 2", &import_card, 1);
-                    ImGui::Checkbox("Reemplazar partidas con el mismo nombre", &import_replace);
-                    ImGui::SetItemTooltip("Si no, las que ya están en tu memory card se dejan como están.");
+                    ImGui::Checkbox(T("Reemplazar partidas con el mismo nombre"), &import_replace);
+                    ImGui::SetItemTooltip(T("Si no, las que ya están en tu memory card se dejan como están."));
                     int n_sel = 0;
                     for (char c : import_sel) n_sel += c ? 1 : 0;
                     ImGui::BeginDisabled(n_sel == 0);
-                    if (ImGui::Button("Importar marcadas")) {
+                    if (ImGui::Button(T("Importar marcadas"))) {
                         std::vector<const CardSave*> pick;
                         for (size_t k = 0; k < import_list.size(); ++k)
                             if (import_sel[k]) pick.push_back(&import_list[k]);
@@ -1556,7 +1657,7 @@ int main(int, char**) {
                         std::string rep, err;
                         const bool ok = import_saves(card, pick, import_replace, rep, err);
                         import_report = ok ? rep : err;
-                        notify(ok ? "Partidas importadas" : "No se importó ninguna partida");
+                        notify(ok ? T("Partidas importadas") : T("No se importó ninguna partida"));
                         if (ok) {
                             import_list.clear();
                             import_sel.clear();
@@ -1565,17 +1666,64 @@ int main(int, char**) {
                     }
                     ImGui::EndDisabled();
                     ImGui::SameLine();
-                    if (ImGui::Button("Cancelar")) {
+                    if (ImGui::Button(T("Cancelar"))) {
                         import_list.clear();
                         import_sel.clear();
                         import_report.clear();
                     }
-                    ImGui::TextDisabled("Antes de cambiar tu memory card se guarda una copia en "
-                                        "saves\\respaldos.");
+                    ImGui::TextDisabled(T("Antes de cambiar tu memory card se guarda una copia en "
+                                        "saves\\respaldos."));
                 }
                 if (!import_report.empty()) {
                     ImGui::Spacing();
                     ImGui::TextWrapped("%s", import_report.c_str());
+                }
+
+                ImGui::Spacing();
+                group_heading(T("Guardados rápidos (F7)"));
+                ImGui::PushStyleColor(ImGuiCol_Text, ImGui::GetStyleColorVec4(ImGuiCol_TextDisabled));
+                ImGui::TextWrapped(T("Dentro del juego, F7 abre el menú de guardado rápido: %d ranuras "
+                                   "con miniatura para guardar y cargar en cualquier momento. Aquí "
+                                   "puedes verlas y borrar las que no uses. Son de esta versión del "
+                                   "juego: no sirven en emuladores."), 12);
+                ImGui::PopStyleColor();
+                if (states.empty()) {
+                    ImGui::TextDisabled(T("No hay guardados rápidos todavía."));
+                } else {
+                    const float tw = 160 * ui, th = 120 * ui;
+                    const float avail = ImGui::GetContentRegionAvail().x;
+                    const int per_row = std::max(1, (int)(avail / (tw + theme::kGap * ui)));
+                    static int confirm_del = -1;   // primer clic arma, segundo borra
+                    int del = -1;
+                    for (size_t k = 0; k < states.size(); ++k) {
+                        const SaveState& s = states[k];
+                        if (k % per_row) ImGui::SameLine();
+                        ImGui::BeginGroup();
+                        ImGui::PushID((int)k);
+                        if (k < state_tex.size() && state_tex[k])
+                            ImGui::Image(state_tex[k].im(), ImVec2(tw, th));
+                        else
+                            ImGui::Dummy(ImVec2(tw, th));
+                        std::string label = T("Ranura ") + std::to_string(s.slot + 1);
+                        if (s.disc > 0) label += T(" · disco ") + std::to_string(s.disc);
+                        ImGui::TextUnformatted(label.c_str());
+                        ImGui::TextDisabled("%s", date_text(s.when, "%d-%m-%Y %H:%M").c_str());
+                        if (confirm_del == (int)k) {
+                            ImGui::PushStyleColor(ImGuiCol_Text, theme::kWarn);
+                            if (ImGui::SmallButton(T("¿Seguro? Borrar"))) del = (int)k;
+                            ImGui::PopStyleColor();
+                        } else if (ImGui::SmallButton(T("Borrar"))) {
+                            confirm_del = (int)k;
+                        }
+                        ImGui::PopID();
+                        ImGui::EndGroup();
+                    }
+                    if (del >= 0) {
+                        confirm_del = -1;
+                        notify(delete_save_state(states[del]) ? T("Guardado rápido borrado")
+                                                              : T("No se pudo borrar"));
+                        reload_states(g);
+                    }
                 }
                 break;
             }

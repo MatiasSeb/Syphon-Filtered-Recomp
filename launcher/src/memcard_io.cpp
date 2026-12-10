@@ -1,4 +1,5 @@
 #include "memcard_io.h"
+#include "i18n.h"
 
 #include <algorithm>
 #include <chrono>
@@ -139,7 +140,7 @@ bool read_save_source(const fs::path& path, std::vector<CardSave>& out, std::str
     out.clear();
     std::vector<uint8_t> d;
     if (!read_file(path, d)) {
-        error = "No se pudo abrir el archivo.";
+        error = T("No se pudo abrir el archivo.");
         return false;
     }
     // Tarjeta completa, sola o con cabecera delante (.gme, .vgs, .mem...).
@@ -147,7 +148,7 @@ bool read_save_source(const fs::path& path, std::vector<CardSave>& out, std::str
         const size_t off = d.size() - kCardSize;
         if (d[off] == 'M' && d[off + 1] == 'C') {
             parse_card(&d[off], out);
-            if (out.empty()) error = "La memory card no tiene partidas.";
+            if (out.empty()) error = T("La memory card no tiene partidas.");
             return !out.empty();
         }
     }
@@ -170,7 +171,7 @@ bool read_save_source(const fs::path& path, std::vector<CardSave>& out, std::str
             return true;
         }
     }
-    error = "No reconozco este archivo como memory card ni como partida de PS1.";
+    error = T("No reconozco este archivo como memory card ni como partida de PS1.");
     return false;
 }
 
@@ -191,7 +192,7 @@ bool import_saves(const fs::path& card, const std::vector<const CardSave*>& save
     const bool existed = fs::exists(card, ec);
     if (existed) {
         if (!read_file(card, d) || d.size() != kCardSize || d[0] != 'M' || d[1] != 'C') {
-            error = "La memory card del juego no tiene el formato esperado; no la toco.";
+            error = T("La memory card del juego no tiene el formato esperado; no la toco.");
             return false;
         }
         // Respaldo antes de cambiar nada.
@@ -200,10 +201,10 @@ bool import_saves(const fs::path& card, const std::vector<const CardSave*>& save
         const fs::path bak = dir / (card.stem().string() + "-" + stamp() + ".mcd");
         fs::copy_file(card, bak, fs::copy_options::overwrite_existing, ec);
         if (ec) {
-            error = "No se pudo respaldar la memory card: " + ec.message();
+            error = T("No se pudo respaldar la memory card: ") + ec.message();
             return false;
         }
-        report += "Respaldo: respaldos/" + bak.filename().string() + "\n";
+        report += T("Respaldo: respaldos/") + bak.filename().string() + "\n";
     } else {
         d = blank_card();
         fs::create_directories(card.parent_path(), ec);
@@ -217,7 +218,7 @@ bool import_saves(const fs::path& card, const std::vector<const CardSave*>& save
             if (d[i * kFrame] == kFirst && name_at(&d[i * kFrame + 0x0A]) == s->file) old = i;
         if (old >= 0) {
             if (!replace) {
-                report += "Saltada (ya estaba): " + s->title + "\n";
+                report += T("Saltada (ya estaba): ") + s->title + "\n";
                 continue;
             }
             for (int b : chain(d.data(), old)) free_entry(d.data(), b);
@@ -228,7 +229,7 @@ bool import_saves(const fs::path& card, const std::vector<const CardSave*>& save
             if (st == kFree || (st >= 0xA1 && st <= 0xA3)) free.push_back(i);
         }
         if ((int)free.size() < s->blocks) {
-            report += "No cabe (" + std::to_string(s->blocks) + " bloques): " + s->title + "\n";
+            report += T("No cabe (") + std::to_string(s->blocks) + T(" bloques): ") + s->title + "\n";
             continue;
         }
         const int n = s->blocks;
@@ -250,11 +251,11 @@ bool import_saves(const fs::path& card, const std::vector<const CardSave*>& save
             f[0x7F] = frame_checksum(f);
             std::copy(s->data.begin() + k * kBlock, s->data.begin() + (k + 1) * kBlock, d.begin() + b * kBlock);
         }
-        report += (old >= 0 ? "Reemplazada: " : "Importada: ") + s->title + "\n";
+        report += (old >= 0 ? T("Reemplazada: ") : T("Importada: ")) + s->title + "\n";
         ++done;
     }
     if (done == 0) {
-        error = "No se importó ninguna partida.";
+        error = T("No se importó ninguna partida.");
         if (!report.empty()) error += "\n" + report;
         return false;
     }
@@ -264,14 +265,14 @@ bool import_saves(const fs::path& card, const std::vector<const CardSave*>& save
         std::ofstream out(tmp, std::ios::binary | std::ios::trunc);
         out.write(reinterpret_cast<const char*>(d.data()), (std::streamsize)d.size());
         if (!out) {
-            error = "No se pudo escribir la memory card.";
+            error = T("No se pudo escribir la memory card.");
             return false;
         }
     }
     fs::rename(tmp, card, ec);
     if (ec) {
         fs::remove(tmp, ec);
-        error = "No se pudo reemplazar la memory card: " + ec.message();
+        error = T("No se pudo reemplazar la memory card: ") + ec.message();
         return false;
     }
     return true;

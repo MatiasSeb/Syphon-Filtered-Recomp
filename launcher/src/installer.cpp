@@ -1,4 +1,5 @@
 #include "installer.h"
+#include "i18n.h"
 
 #include "game_settings.h"
 #include "toml_lite.h"
@@ -248,7 +249,7 @@ int Installer::run_process(const std::wstring& cmd, const std::wstring& cwd, int
     if (nul != INVALID_HANDLE_VALUE) CloseHandle(nul);
     if (!okp) {
         CloseHandle(rd);
-        log("No se pudo iniciar el proceso (error " + std::to_string(GetLastError()) + ")");
+        log(T("No se pudo iniciar el proceso (error ") + std::to_string(GetLastError()) + ")");
         return -1;
     }
     CloseHandle(pi.hThread);
@@ -309,7 +310,7 @@ bool Installer::ensure_toolchain() {
     if (pack.empty()) pack = find_pack(share / "retcomm" / "toolchains" / "cmake-clang-v1");
     if (pack.empty()) pack = find_pack(share / "psxrecomp" / "toolchains" / "cmake-clang-v1");
     if (pack.empty()) {
-        set_phase(kToolchain, 0, "Descargando herramientas de compilación (~200 MB, una sola vez)...");
+        set_phase(kToolchain, 0, T("Descargando herramientas de compilación (~200 MB, una sola vez)..."));
         log(std::string("Toolchain fijado: cmake-clang-v1 ") + kToolchainVersion);
         std::error_code ec;
         fs::create_directories(cache, ec);
@@ -325,7 +326,7 @@ bool Installer::ensure_toolchain() {
                 const auto sz = fs::exists(zip, e2) ? fs::file_size(zip, e2) : 0;
                 const float mb = (float)sz / (1024 * 1024);
                 char msg[128];
-                std::snprintf(msg, sizeof msg, "Descargando herramientas de compilación: %.0f MB", mb);
+                std::snprintf(msg, sizeof msg, T("Descargando herramientas de compilación: %.0f MB"), mb);
                 set_phase(kToolchain, std::min(0.8f, mb / 200.0f * 0.8f), msg);
                 std::this_thread::sleep_for(std::chrono::milliseconds(300));
             }
@@ -337,32 +338,32 @@ bool Installer::ensure_toolchain() {
         watch.join();
         if (rc != 0 || cancel_) {
             std::lock_guard<std::mutex> lk(m_);
-            s_.error = "No se pudo descargar el toolchain (sin internet?). Código " + std::to_string(rc) + ".";
+            s_.error = T("No se pudo descargar el toolchain (sin internet?). Código ") + std::to_string(rc) + ".";
             return false;
         }
-        set_phase(kToolchain, 0.82f, "Verificando la descarga...");
+        set_phase(kToolchain, 0.82f, T("Verificando la descarga..."));
         const std::string got = sha256_file(zip);
         if (got != kToolchainSha256) {
             fs::remove(zip, ec);
             log("SHA-256 esperado " + std::string(kToolchainSha256) + ", recibido " + got);
             std::lock_guard<std::mutex> lk(m_);
-            s_.error = "La descarga de las herramientas llegó dañada o no es la esperada. Vuelve a intentarlo.";
+            s_.error = T("La descarga de las herramientas llegó dañada o no es la esperada. Vuelve a intentarlo.");
             return false;
         }
-        set_phase(kToolchain, 0.85f, "Descomprimiendo herramientas...");
+        set_phase(kToolchain, 0.85f, T("Descomprimiendo herramientas..."));
         const fs::path dest = cache / kToolchainVersion;
         fs::create_directories(dest, ec);
         const int tr = run_process(q(sys / "tar.exe") + L" -xf " + q(zip) + L" -C " + q(dest), L"", kToolchain);
         fs::remove(zip, ec);
         if (tr != 0) {
             std::lock_guard<std::mutex> lk(m_);
-            s_.error = "No se pudo descomprimir el toolchain.";
+            s_.error = T("No se pudo descomprimir el toolchain.");
             return false;
         }
         pack = find_pack(cache);
         if (pack.empty()) {
             std::lock_guard<std::mutex> lk(m_);
-            s_.error = "El toolchain descargado no tiene la forma esperada (python/ y bin/).";
+            s_.error = T("El toolchain descargado no tiene la forma esperada (python/ y bin/).");
             return false;
         }
     }
@@ -377,7 +378,7 @@ bool Installer::ensure_toolchain() {
     SetEnvironmentVariableW(L"PATH", path.c_str());
     SetEnvironmentVariableW(L"RETCOMM_TOOLCHAIN_DIR", tc_root_.c_str());
     SetEnvironmentVariableW(L"PYTHONUTF8", L"1");
-    set_phase(kToolchain, 1.0f, "Herramientas listas");
+    set_phase(kToolchain, 1.0f, T("Herramientas listas"));
     return true;
 }
 #else
@@ -431,7 +432,7 @@ void Installer::run(Collection c, int gi) {
     auto fail = [&](const std::string& why) {
         std::lock_guard<std::mutex> lk(m_);
         if (s_.error.empty()) s_.error = why;
-        if (cancel_) s_.error = "Instalación cancelada.";
+        if (cancel_) s_.error = T("Instalación cancelada.");
         s_.running = false;
         s_.done = true;
         s_.ok = false;
@@ -439,35 +440,35 @@ void Installer::run(Collection c, int gi) {
 #ifdef _WIN32
     std::vector<std::string> discs;
     for (const auto& d : g.discs) discs.push_back(d.path);
-    if (discs.empty() || !g.discs_ok()) return fail("Faltan los discos del juego o no son los correctos.");
+    if (discs.empty() || !g.discs_ok()) return fail(T("Faltan los discos del juego o no son los correctos."));
     if (!write_game_discs(g.project / "game.toml", discs))
-        return fail("No se pudo escribir game.toml en " + path_to_utf8(g.project));
+        return fail(T("No se pudo escribir game.toml en ") + path_to_utf8(g.project));
 
-    if (!link_framework(c, g)) return fail("No se pudo enlazar psxrecomp/ y recomp-ui/ al proyecto del juego.");
+    if (!link_framework(c, g)) return fail(T("No se pudo enlazar psxrecomp/ y recomp-ui/ al proyecto del juego."));
     if (!ensure_toolchain()) return fail("");
     if (cancel_) return fail("");
 
     const fs::path cli = c.root / "psxrecomp" / "psxrecomp_cli.py";
-    set_phase(kGenerate, 0, "Generando el código del juego desde tu disco...");
+    set_phase(kGenerate, 0, T("Generando el código del juego desde tu disco..."));
     int rc = run_process(q(fs::path(python_)) + L" " + q(cli) + L" generate --project-root " +
                              q(g.project) + L" --config " + q(g.project / "game.toml") + L" --disc " + q(discs[0]) + L" --json-progress",
                          c.root.wstring(), kGenerate);
-    if (rc != 0 || cancel_) return fail("Falló la generación (código " + std::to_string(rc) + "). Revisa el log.");
+    if (rc != 0 || cancel_) return fail(T("Falló la generación (código ") + std::to_string(rc) + T("). Revisa el log."));
 
     std::string exe_base = g.title + " Recompiled";
     for (char& ch : exe_base)
         if (ch == ' ') ch = '_';
-    set_phase(kBuild, 0, "Compilando (puede tardar varios minutos)...");
+    set_phase(kBuild, 0, T("Compilando (puede tardar varios minutos)..."));
     rc = run_process(q(fs::path(python_)) + L" " + q(cli) + L" rebuild --project-root " + q(g.project) +
                          L" --config " + q(g.project / "game.toml") +
                          L" --build-dir " + q(g.project / "build-release") +
                          L" --target psx-runtime --exe-basename " + q(exe_base) + L" --disc " +
                          q(discs[0]) + L" --no-pgo --json-progress",
                      c.root.wstring(), kBuild);
-    if (rc != 0 || cancel_) return fail("Falló la compilación (código " + std::to_string(rc) + "). Revisa el log.");
+    if (rc != 0 || cancel_) return fail(T("Falló la compilación (código ") + std::to_string(rc) + T("). Revisa el log."));
 
     refresh_game(c, g);
-    if (!g.installed()) return fail("La compilación terminó pero no encontré el ejecutable.");
+    if (!g.installed()) return fail(T("La compilación terminó pero no encontré el ejecutable."));
     // Juego nuevo: parte con los controles del launcher y, si hay otro juego instalado,
     // con las secciones que el jugador tiene "Igual en los 3 juegos".
     {
@@ -476,7 +477,7 @@ void Installer::run(Collection c, int gi) {
         ensure_launcher_controls(g, c.share[kShareControls] ? src : nullptr);
     }
     prepare_play(g);
-    set_phase(kBuild, 1.0f, "Listo para jugar");
+    set_phase(kBuild, 1.0f, T("Listo para jugar"));
     std::lock_guard<std::mutex> lk(m_);
     s_.pct = 1.0f;
     s_.running = false;
@@ -484,7 +485,7 @@ void Installer::run(Collection c, int gi) {
     s_.ok = true;
 #else
     (void)g;
-    fail("La instalación solo está implementada en Windows.");
+    fail(T("La instalación solo está implementada en Windows."));
 #endif
 }
 

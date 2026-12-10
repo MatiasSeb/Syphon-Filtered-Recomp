@@ -1,4 +1,5 @@
 #include <ctime>
+#include "i18n.h"
 #include "collection.h"
 #include "toml_lite.h"
 
@@ -110,7 +111,7 @@ void refresh_game(const Collection& c, GameEntry& g) {
             d.path = paths[i];
             d.probe = probe_disc(d.path);
         } else {
-            d.probe.error = "disco no configurado";
+            d.probe.error = T("disco no configurado");
         }
         g.discs.push_back(std::move(d));
     }
@@ -125,6 +126,8 @@ void load_state(const fs::path& file, Collection& c) {
         const std::string key = trim(line.substr(0, eq));
         const std::string val = trim(line.substr(eq + 1));
         if (key == "launcher.close_on_play") c.close_on_play = (val == "1");
+        if (key == "launcher.lang" && (val == "auto" || val == "es" || val == "en")) c.lang = val;
+        if (key == "launcher.check_updates") c.check_updates = (val != "0");
         if (key == "launcher.discs_dir") c.discs_dir = val;
         for (int k = 0; k < kShareCount; ++k)
             if (key == std::string("share.") + kShareKeys[k]) c.share[k] = (val == "1");
@@ -157,6 +160,8 @@ void save_state(const fs::path& file, const Collection& c) {
     std::ofstream out(file, std::ios::trunc | std::ios::binary);
     out << "# Estado del launcher de la colección (local, no va al repo)\n";
     out << "launcher.close_on_play = " << (c.close_on_play ? 1 : 0) << "\n";
+    out << "launcher.lang = " << c.lang << "\n";
+    out << "launcher.check_updates = " << (c.check_updates ? 1 : 0) << "\n";
     if (!c.discs_dir.empty()) out << "launcher.discs_dir = " << c.discs_dir << "\n";
     for (int k = 0; k < kShareCount; ++k) out << "share." << kShareKeys[k] << " = " << (c.share[k] ? 1 : 0) << "\n";
     for (const auto& g : c.games) {

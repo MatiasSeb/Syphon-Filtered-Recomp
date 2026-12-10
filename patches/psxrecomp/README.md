@@ -15,6 +15,7 @@ compilar cualquier juego).
 | `runtime/src/main.cpp`, `runtime/src/debug_server.c` | Cambio al siguiente disco del juego (`disc_next`, `psx_debug_request_next_disc`, lo usa el plugin de SF2) |
 | `runtime/tests/test_mouse_camera.c` | Tests del modo simple |
 | `runtime/src/mouse_pad_adapter.c`, `runtime/src/main.cpp`, `recompiler/src/config_loader.*` | Rueda del mouse → pulsos de botón de PS1 (`[controller.mouse_wheel]`: modificador mantenido + botón por paso). Apagado si el `game.toml` no lo activa |
+| `runtime/src/mouse_pad_adapter.c`, `runtime/include/mouse_pad_adapter.h`, `runtime/src/main.cpp`, `recompiler/src/config_loader.*`, `runtime/tests/test_mouse_pad_adapter.c` | Botones del mouse reasignables (`[controller.mouse_buttons]`: left/right/middle/x1/x2 = botón de PS1 o "none"). Por defecto el esquema de Syphon (cuadrado, L1, select, círculo, triángulo). Apunta el botón que tenga L1 |
 
 Son fixes genéricos: la idea es ofrecerlos upstream (docs/ARQUITECTURA.md, decisión 7) y borrar
 el parche cuando el fork los tenga.

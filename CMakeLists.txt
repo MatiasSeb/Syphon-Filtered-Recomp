@@ -26,9 +26,44 @@ if(SFC_BUILD_TESTS)
     add_test(NAME mouse_aim COMMAND test_mouse_aim)
 
     # Importador de partidas del launcher (tarjetas sintéticas, sin discos).
-    add_executable(test_memcard_io tests/test_memcard_io.cpp launcher/src/memcard_io.cpp)
+    add_executable(test_memcard_io tests/test_memcard_io.cpp launcher/src/memcard_io.cpp
+                   launcher/src/i18n.cpp)
     target_include_directories(test_memcard_io PRIVATE launcher/src)
     add_test(NAME memcard_io COMMAND test_memcard_io)
+
+    # Guardados rápidos del runtime (lista, miniatura, borrar), con archivos sintéticos.
+    add_executable(test_savestates tests/test_savestates.cpp launcher/src/savestates.cpp)
+    target_include_directories(test_savestates PRIVATE launcher/src)
+    add_test(NAME savestates COMMAND test_savestates)
+
+    # Aviso de versión nueva: comparar versiones y leer la respuesta de GitHub (sin red).
+    add_executable(test_update_check tests/test_update_check.cpp launcher/src/update_check.cpp)
+    target_include_directories(test_update_check PRIVATE launcher/src)
+    if(WIN32)
+        target_link_libraries(test_update_check PRIVATE winhttp)
+    endif()
+    add_test(NAME update_check COMMAND test_update_check)
+
+    # Adaptador de mouse del runtime (psxrecomp con patches/psxrecomp aplicado):
+    # botones reasignables, apuntar con el botón que tenga L1.
+    set(_mpa psxrecomp/runtime/src/mouse_pad_adapter.c)
+    if(EXISTS ${CMAKE_CURRENT_SOURCE_DIR}/${_mpa})
+        file(READ ${CMAKE_CURRENT_SOURCE_DIR}/${_mpa} _mpa_src)
+        if(_mpa_src MATCHES "mouse_buttons_configure")
+            add_executable(test_mouse_pad_adapter psxrecomp/runtime/tests/test_mouse_pad_adapter.c ${_mpa})
+            target_include_directories(test_mouse_pad_adapter PRIVATE psxrecomp/runtime/include)
+            add_test(NAME mouse_pad_adapter COMMAND test_mouse_pad_adapter)
+        else()
+            message(STATUS "psxrecomp sin el parche: falta tools/apply_psxrecomp_patch.sh (test de mouse omitido)")
+        endif()
+    endif()
+
+    # Cada T("...") del launcher tiene su traducción al inglés.
+    find_package(Python3 COMPONENTS Interpreter)
+    if(Python3_FOUND)
+        add_test(NAME i18n_keys COMMAND Python3::Interpreter -I
+                 ${CMAKE_CURRENT_SOURCE_DIR}/tools/check_i18n.py)
+    endif()
 endif()
 
 # ---------------------------------------------------------------------------

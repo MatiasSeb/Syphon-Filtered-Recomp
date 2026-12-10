@@ -6,6 +6,20 @@ Each version has its own `## vX.Y.Z` section, used as the Release notes when the
 
 ## Sin publicar
 
+### Añadido
+- **Botones del mouse reasignables** (Configurar → Mouse): cada botón (izquierdo, derecho, central y los dos laterales) puede apretar cualquier botón de PS1, o nada. El que tenga L1 es el que apunta. El dibujo de Controles muestra lo que elegiste.
+- **Saltar videos** (Configurar → Comodidad): casilla opcional, apagada por defecto, que salta las intros y escenas en video apenas empiezan.
+- **Guardados rápidos en el launcher** (Configurar → Partidas): las ranuras del menú F7 del juego con su miniatura y fecha, y un botón para borrar las que no uses (pide confirmación).
+- **Launcher en inglés**: sigue el idioma de Windows y se cambia arriba a la derecha de la biblioteca (Automático / Español / English).
+- **Aviso de versión nueva**: al abrir, el launcher revisa en GitHub si hay un release más nuevo y muestra un botón para descargarlo. Se apaga en la biblioteca.
+
+### Added (English)
+- **Remappable mouse buttons** (Configure → Mouse): each button (left, right, middle and both side buttons) can press any PS1 button, or nothing. The one with L1 aims.
+- **Skip videos** (Configure → Comfort): optional checkbox, off by default, that skips intros and video cutscenes.
+- **Quick saves in the launcher** (Configure → Saves): the in-game F7 slots with thumbnail and date, and a button to delete them.
+- **English launcher**: follows the Windows language; switch it at the top right of the library.
+- **New version notice**: the launcher checks GitHub for a newer release on start. It can be turned off.
+
 ## v0.1.1 — 2026-12-10
 
 ### Añadido

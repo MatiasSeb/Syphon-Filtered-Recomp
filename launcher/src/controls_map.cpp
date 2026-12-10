@@ -1,4 +1,5 @@
 #include "controls_map.h"
+#include "i18n.h"
 
 #include <algorithm>
 #include <cctype>
@@ -17,7 +18,7 @@ struct Key {
 const std::vector<std::vector<Key>> kRows = {
     {{"Tab", "Tab", 1.5f}, {"Q", "Q", 1}, {"W", "W", 1}, {"E", "E", 1}, {"R", "R", 1},
      {"T", "T", 1}, {"Y", "Y", 1}, {"U", "U", 1}, {"I", "I", 1}, {"O", "O", 1}, {"P", "P", 1},
-     {"Backspace", "Borrar", 2.0f}},
+     {"Backspace", "Retroceso", 2.0f}},
     {{"CapsLock", "Bloq", 1.75f}, {"A", "A", 1}, {"S", "S", 1}, {"D", "D", 1}, {"F", "F", 1},
      {"G", "G", 1}, {"H", "H", 1}, {"J", "J", 1}, {"K", "K", 1}, {"L", "L", 1},
      {"Return", "Enter", 2.75f}},
@@ -52,7 +53,8 @@ void centered(ImDrawList* dl, ImFont* f, float size, ImVec2 a, ImVec2 b, float y
 
 }  // namespace
 
-ControlsMapResult draw_controls_map(const ControlSettings& c, const theme::Palette& pal, float ui,
+ControlsMapResult draw_controls_map(const ControlSettings& c, const MouseSettings& mouse,
+                                    const theme::Palette& pal, float ui,
                                     ImFont* font_bold, int highlight, int capturing) {
     ControlsMapResult r;
     ImDrawList* dl = ImGui::GetWindowDrawList();
@@ -87,9 +89,9 @@ ControlsMapResult draw_controls_map(const ControlSettings& c, const theme::Palet
                     5 * ui, 0, (bound ? 1.5f : 1.0f) * ui);
         dl->AddText(font, base * 0.78f, ImVec2(a.x + 5 * ui, a.y + 3 * ui),
                     bound ? ImGui::GetColorU32(theme::kTextTitle) : ImGui::GetColorU32(theme::kTextMeta),
-                    cap);
+                    T(cap));
         if (bound) {
-            const char* act = conflict ? "2 usos" : kPadButtons[acts[0]].short_action;
+            const char* act = conflict ? T("2 usos") : T(kPadButtons[acts[0]].short_action);
             dl->PushClipRect(a, b, true);
             centered(dl, font_bold, base * 0.72f, a, b, b.y - base * 0.72f - 5 * ui,
                      conflict ? ImGui::GetColorU32(theme::kWarn) : IM_COL32(255, 255, 255, 235), act);
@@ -98,11 +100,11 @@ ControlsMapResult draw_controls_map(const ControlSettings& c, const theme::Palet
         if (hov) {
             ImGui::BeginTooltip();
             if (!bound) {
-                ImGui::TextDisabled("%s: libre", cap);
+                ImGui::TextDisabled(T("%s: libre"), T(cap));
             } else {
                 for (int i : acts)
-                    ImGui::Text("%s  ->  %s  (%s)", cap, kPadButtons[i].action, kPadButtons[i].label);
-                ImGui::TextDisabled("Clic para cambiar la tecla");
+                    ImGui::Text("%s  ->  %s  (%s)", T(cap), T(kPadButtons[i].action), T(kPadButtons[i].label));
+                ImGui::TextDisabled("%s", T("Clic para cambiar la tecla"));
             }
             ImGui::EndTooltip();
             if (bound && ImGui::IsMouseClicked(ImGuiMouseButton_Left)) r.clicked = acts[0];
@@ -129,7 +131,7 @@ ControlsMapResult draw_controls_map(const ControlSettings& c, const theme::Palet
     const float kb_w = (kRowWidth + 3.7f) * u;
     const float kb_h = 4 * u;
 
-    // --- Mouse (fijo: lo define el runtime, mouse_pad_adapter.c) ---
+    // --- Mouse: botones según [controller.mouse_buttons] (pestaña Mouse) ---
     const float mw = 96 * ui, mh = 170 * ui;
     const ImVec2 m0 = side ? ImVec2(o.x + kb_w + 28 * ui, o.y + (kb_h - mh) * 0.5f)
                            : ImVec2(o.x + 10 * ui, o.y + kb_h + 24 * ui);
@@ -152,14 +154,14 @@ ControlsMapResult draw_controls_map(const ControlSettings& c, const theme::Palet
         return -1;
     };
     const MouseBtn btns[] = {
-        {ImVec2(m0.x + 3 * ui, m0.y + 3 * ui), ImVec2(mx - 2 * ui, split), idx("square"), "Clic izquierdo"},
-        {ImVec2(mx + 2 * ui, m0.y + 3 * ui), ImVec2(m1.x - 3 * ui, split), idx("l1"), "Clic derecho"},
-        {ImVec2(mx - 7 * ui, m0.y + 18 * ui), ImVec2(mx + 7 * ui, m0.y + 48 * ui), idx("select"), "Clic rueda"},
+        {ImVec2(m0.x + 3 * ui, m0.y + 3 * ui), ImVec2(mx - 2 * ui, split), idx(mouse.buttons[0].c_str()), "Clic izquierdo"},
+        {ImVec2(mx + 2 * ui, m0.y + 3 * ui), ImVec2(m1.x - 3 * ui, split), idx(mouse.buttons[1].c_str()), "Clic derecho"},
+        {ImVec2(mx - 7 * ui, m0.y + 18 * ui), ImVec2(mx + 7 * ui, m0.y + 48 * ui), idx(mouse.buttons[2].c_str()), "Clic rueda"},
         // [controller.mouse_wheel] de game.toml: Select mantenido + L2 / R2 por cada paso.
         {ImVec2(mx - 7 * ui, m0.y + 18 * ui), ImVec2(mx + 7 * ui, m0.y + 48 * ui), idx("select"),
          "Girar rueda", "Arma anterior / siguiente"},
-        {ImVec2(m0.x - 6 * ui, split + 14 * ui), ImVec2(m0.x + 2 * ui, split + 36 * ui), idx("circle"), "Lateral atrás"},
-        {ImVec2(m0.x - 6 * ui, split + 42 * ui), ImVec2(m0.x + 2 * ui, split + 64 * ui), idx("triangle"), "Lateral adelante"},
+        {ImVec2(m0.x - 6 * ui, split + 14 * ui), ImVec2(m0.x + 2 * ui, split + 36 * ui), idx(mouse.buttons[3].c_str()), "Lateral atrás"},
+        {ImVec2(m0.x - 6 * ui, split + 42 * ui), ImVec2(m0.x + 2 * ui, split + 64 * ui), idx(mouse.buttons[4].c_str()), "Lateral adelante"},
     };
     dl->AddLine(ImVec2(mx, m0.y + 3 * ui), ImVec2(mx, split), edge, 1.0f * ui);
     dl->AddLine(ImVec2(m0.x + 6 * ui, split), ImVec2(m1.x - 6 * ui, split), edge, 1.0f * ui);
@@ -175,11 +177,10 @@ ControlsMapResult draw_controls_map(const ControlSettings& c, const theme::Palet
         const ImVec2 to(lx - 6 * ui, ly + base * 0.55f);
         dl->AddLine(ImVec2(m1.x + 4 * ui, to.y), to, theme::with_alpha(pal.accent, hot ? 0.9f : 0.45f), 1.0f * ui);
         dl->AddCircleFilled(ImVec2(m1.x + 4 * ui, to.y), 2.5f * ui, theme::with_alpha(pal.accent, 0.8f));
-        dl->AddText(font, base * 0.8f, ImVec2(lx, ly), ImGui::GetColorU32(theme::kTextMeta), mb.name);
-        if (mb.text || mb.action >= 0)
-            dl->AddText(font_bold, base * 0.9f, ImVec2(lx, ly + base * 0.8f),
-                        hot ? pal.accent : ImGui::GetColorU32(theme::kTextTitle),
-                        mb.text ? mb.text : kPadButtons[mb.action].action);
+        dl->AddText(font, base * 0.8f, ImVec2(lx, ly), ImGui::GetColorU32(theme::kTextMeta), T(mb.name));
+        dl->AddText(font_bold, base * 0.9f, ImVec2(lx, ly + base * 0.8f),
+                    hot ? pal.accent : ImGui::GetColorU32(theme::kTextTitle),
+                    mb.text ? T(mb.text) : mb.action >= 0 ? T(kPadButtons[mb.action].action) : T("Nada"));
         ly += lstep;
     }
 

@@ -45,6 +45,8 @@ struct Collection {
     std::filesystem::path root;        // carpeta que contiene collection.toml
     std::string name = "Syphon Filter Recomped";
     std::vector<GameEntry> games;
+    std::string lang = "auto";         // idioma del launcher: auto (Windows), es, en
+    bool check_updates = true;         // avisar si hay una versión nueva en GitHub
     bool close_on_play = false;        // cerrar el launcher al abrir un juego (si no, se oculta)
     std::string discs_dir;             // última carpeta de discos elegida
     bool share[kShareCount] = {true, true, true, true, true};   // sección igual en los 3 juegos
