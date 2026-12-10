@@ -1,0 +1,123 @@
+# Autofilled by tools/new_project_layout/probe_disc.py from your legal dump.
+# Review before shipping. Runtime quirks / overlay seeds still need hand work.
+
+[game]
+name = "Syphon Filter 2"
+id = "SCUS-94451"
+players = 1
+exe = "disc/SCUS_944.51"
+# Verified as one program on N images (verify_disc_set.py).
+# Disc 1 boots; the rest are data. The runtime builds its disc
+# roster from this list and mounts the SELECTED one (remembered
+# in disc_index), so the launcher can switch discs between runs.
+# Swapping mid-session is MULTI_DISC.md P3 and is not implemented.
+# disc / discs: los escribe el launcher con los discos del jugador
+load_address = "0x80010000"
+entry_pc = "0x800F8598"
+text_size = "0x001DD000"  # igual que el port de SF2 (alexbeavs-ps1-ports/syphon-filter-2-recomp)
+stack_base = "0x801FFFF0"
+
+# Digests are for data Track 01 (first BINARY FILE / TRACK 01).
+[prepare_disc]
+out_dir = "disc"
+bin_name = "Syphon Filter 2 (USA) (Disc 1).bin"
+cue_name = "Syphon Filter 2 (USA) (Disc 1).cue"
+boot_exe = "SCUS_944.51"
+known_sizes = [732723264]
+known_md5 = [
+  "10c32787ad95a64c1232b774943914d0",
+]
+known_sha1 = [
+  "5901886282b7d12a39853b9ca16b64344d6d555e",
+]
+known_crc32 = [
+  "92a84c22",
+]
+
+[recompiler]
+seeds = "seeds/ghidra_funcs.txt"
+bios_config = "psxrecomp/bios/OpenBIOS.toml"
+out_dir = "generated"
+strict = true
+# Cambio de disco automático (plugins/sf2_disc_swap.c), SCUS-94451:
+#  0x800A6B7C dibuja el texto del chequeo de disco (a1 = cadena); lo llama 0x800A41AC
+#             con los mensajes 0x1C/0x1D "Please insert ... DISC 1/2." (tabla 0x80138554).
+#  0x800613D4 dibuja los avisos del HUD (a1 = cadena), solo para el modo de prueba.
+mod_function_entry_funcs = ["0x800A6B7C", "0x800613D4"]
+
+[runtime]
+# Config del port de SF2 (mismo disco: digests idénticos, mismo pin del fork c3cf19ad).
+# El motor instala overlays dentro de la ventana de texto del EXE con stores de CPU.
+cpu_text_overlay_capture = true
+bios_hle = false
+fast_boot = true
+window_title = "Syphon Filter 2 Recompiled"
+memcard_dir = "saves"
+overlay_cache = true
+
+[video]
+renderer = "opengl"
+aspect_ratio = "4:3"
+
+# Widescreen: mod sf2.presentation.widescreen (plugins/sf2_widescreen.c). Bloque del port de SF2.
+# widescreen.cull se emite en el C generado: cambiarlo requiere regenerar.
+[widescreen]
+native_wide = true
+gte_game_mode = true
+nw_phase_backdrop = false
+nw_full_mirror = true
+nw_guest_projection = true
+nw_world_min_polygons = 64
+
+[widescreen.cull]
+auto_screen_x = true
+screen_h_imms = ["0xE0", "0xF0", "0xF1"]
+
+[controller]
+default_mode = "digital"
+# Mouse: movimiento -> mouse_camera (giro/mira directos); botones: izq = Cuadrado, der = L1 (apuntar).
+mouse_pad = false
+
+[controller.mouse_camera]
+# SF2 SCUS-94451: direcciones del port de SF2 (cadena jugador->estado->wrapper validada por owner).
+enabled = true
+facing_site = "0x80053464"
+facing_expected = "0x8EA30034"
+application_state_addr = "0x8011EE90"
+player_pointer_addr = "0x8012A574"
+player_state_offset = "0x20"
+wrapper_offset = "0xE0"
+base_offset = "0xA4"
+owner_offset = "0xDC"
+desired_pitch_offset = "0x8E8"
+rendered_pitch_offset = "0x918"
+vector_x_offset = "0xCC"
+vector_y_offset = "0xD0"
+vector_z_offset = "0xD4"
+controller_reg = 18
+chase_yaw_sensitivity = 0.75
+chase_pitch_sensitivity = 1.0
+aim_yaw_sensitivity = 1.0
+aim_pitch_sensitivity = 1.0
+invert_y = false
+
+# Online mount gate: digests + track count + optional TOC fingerprint
+# (see docs/NETPLAY.md).
+[controller.mouse_wheel]
+# Rueda del mouse = cambiar arma, como en el control de PS1: mantener Select abre la
+# barra de inventario y L2 / R2 la recorren (confirmado por el usuario, 2026-12-10).
+# Rueda hacia arriba = arma anterior (L2), hacia abajo = siguiente (R2). Select se
+# suelta release_frames después del último giro. Tiempos en cuadros de 60 Hz.
+enabled = true
+modifier = "select"
+up = "l2"
+down = "r2"
+lead_frames = 12
+pulse_frames = 3
+gap_frames = 4
+release_frames = 30
+
+[netplay]
+require_cue = true
+required_tracks = 1
+required_disc_fp = "60ea8d26240be51d0a3811f38c41b4e4208d3c6d6b33ceefa34a6916611bac0a"

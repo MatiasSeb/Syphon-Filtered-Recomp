@@ -1,0 +1,3 @@
+# Las rutas a los discos del jugador nunca se commitean (ver tools/strip_discs.py).
+# El filtro se instala con: bash tools/setup_dev.sh
+games/*/game.toml filter=nodiscs

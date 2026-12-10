@@ -1,0 +1,103 @@
+# Autofilled by tools/new_project_layout/probe_disc.py from your legal dump.
+# Review before shipping. Runtime quirks / overlay seeds still need hand work.
+
+[game]
+name = "Syphon Filter"
+id = "SCUS-94240"
+players = 1
+exe = "disc/SCUS_942.40"
+# disc / discs: los escribe el launcher con los discos del jugador
+load_address = "0x80010000"
+entry_pc = "0x800E3DA4"
+text_size = "0x001B7000"
+stack_base = "0x801FFFF0"
+
+# Digests are for data Track 01 (first BINARY FILE / TRACK 01).
+[prepare_disc]
+out_dir = "disc"
+bin_name = "Syphon Filter (USA) (v1.1).bin"
+cue_name = "Syphon Filter (USA) (v1.1).cue"
+boot_exe = "SCUS_942.40"
+known_sizes = [733506480]
+known_md5 = [
+  "32f334b31515d485e225d892b400f114",
+]
+known_sha1 = [
+  "1bc8bba772e04014e7363c9423e6e031a2fda02b",
+]
+known_crc32 = [
+  "3e270096",
+]
+
+[recompiler]
+seeds = "seeds/ghidra_funcs.txt"
+bios_config = "psxrecomp/bios/OpenBIOS.toml"
+out_dir = "generated"
+strict = true
+
+[runtime]
+# Igual que el port de SF2 (alexbeavs-ps1-ports/syphon-filter-2-recomp, mismo motor):
+# el motor instala overlays dentro de la ventana de texto del EXE con stores de CPU.
+cpu_text_overlay_capture = true
+bios_hle = false
+fast_boot = true
+window_title = "Syphon Filter Recompiled"
+memcard_dir = "saves"
+overlay_cache = true
+
+[video]
+renderer = "opengl"
+aspect_ratio = "4:3"
+
+# Widescreen (squash GTE + present ancho, ver psxrecomp/docs/WIDESCREEN.md). 4:3 por defecto;
+# En este fork el widescreen es un mod: launcher -> Mods -> Widescreen (sf1.presentation.widescreen,
+# plugin plugins/sf1_widescreen.c). Este bloque solo define el trato del HUD. Sin sprite_tag_funcs:
+# los personajes de SF1 son modelos 3D, no billboards, asi que no hace falta (requeriria regen).
+[widescreen]
+hud_sprt_squash = true   # HUD/menus (SPRT sin tag) mantienen su proporcion
+auto_ui_squash  = true   # agrupa glifos/iconos de UI con un ancla comun
+
+[controller]
+default_mode = "digital"
+# Fase 3: el movimiento del mouse va directo a mouse_camera (no al d-pad).
+# Los botones siguen: clic izq = Cuadrado (disparo), clic der = L1 (apuntado manual).
+mouse_pad = false
+
+[controller.mouse_camera]
+# SF1 SCUS-94240 v1.1. Modo simple (sin player_pointer_addr): el objeto controlado
+# llega en a0/s2 a la funcion de orientacion 0x80036A1C. Hallado con fn_entry_tail:
+# solo el objeto jugador 0x8010BB3C pasa por aqui (cada 3 frames, ra 0x80038DF4).
+# El hook corre en el lider de bloque 0x80037B08 (palabra 0x8E830034, analogo de
+# 0x80053464 en SF2) antes de que el juego lea el vector de giro s2+0xCC/0xD0/0xD4.
+# Apuntando (clic der), el mouse es el unico que mueve la mira: WASD no la mueve.
+enabled = true
+facing_site = "0x80037B08"
+facing_expected = "0x8E830034"
+controller_reg = 18
+vector_x_offset = "0xCC"
+vector_y_offset = "0xD0"
+vector_z_offset = "0xD4"
+chase_yaw_sensitivity = 0.75
+aim_yaw_sensitivity = 1.0
+aim_pitch_sensitivity = 1.0
+
+# Online mount gate: digests + track count + optional TOC fingerprint
+# (see docs/NETPLAY.md).
+[controller.mouse_wheel]
+# Rueda del mouse = cambiar arma, como en el control de PS1: mantener Select abre la
+# barra de inventario y L2 / R2 la recorren (confirmado por el usuario, 2026-12-10).
+# Rueda hacia arriba = arma anterior (L2), hacia abajo = siguiente (R2). Select se
+# suelta release_frames después del último giro. Tiempos en cuadros de 60 Hz.
+enabled = true
+modifier = "select"
+up = "l2"
+down = "r2"
+lead_frames = 12
+pulse_frames = 3
+gap_frames = 4
+release_frames = 30
+
+[netplay]
+require_cue = true
+required_tracks = 1
+required_disc_fp = "839ecc269f04847cb622e85814396f1be87c250cbd44217cbc2a94ae930a1a3f"

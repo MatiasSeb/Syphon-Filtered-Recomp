@@ -1,0 +1,690 @@
+diff --git a/recompiler/src/config_loader.cpp b/recompiler/src/config_loader.cpp
+index 668d22e9f..4f2a7ffb6 100644
+--- a/recompiler/src/config_loader.cpp
++++ b/recompiler/src/config_loader.cpp
+@@ -907,15 +907,49 @@ static RuntimeConfig parse_runtime_block(const toml::value& cfg, const fs::path&
+             if (rt.controller_mouse_camera_enabled &&
+                 (!rt.controller_mouse_camera_facing_site ||
+                  !rt.controller_mouse_camera_facing_expected ||
+-                 !rt.controller_mouse_camera_application_state_addr ||
+-                 !rt.controller_mouse_camera_player_pointer_addr ||
+                  !rt.controller_mouse_camera_controller_reg)) {
++                /* application_state_addr / player_pointer_addr are optional:
++                 * when player_pointer_addr is absent the runtime uses simple
++                 * mode (controller register is the gate; see mouse_camera.c). */
+                 throw std::runtime_error(
+                     "[controller.mouse_camera] enabled requires facing_site, "
+-                    "facing_expected, application_state_addr, player_pointer_addr, "
+-                    "and controller_reg");
++                    "facing_expected and controller_reg");
+             }
+         }
++        if (ct.contains("mouse_wheel")) {
++            const toml::value& mw = toml::find(ct, "mouse_wheel");
++            // PS1 pad bit per button name; "" / "none" = no button.
++            const auto mask = [&](const char* key) -> uint16_t {
++                if (!mw.contains(key)) return 0;
++                std::string name = toml::find<std::string>(mw, key);
++                for (char& ch : name) ch = (char)std::tolower((unsigned char)ch);
++                static const char* const kBits[16] = {
++                    "select", "l3", "r3", "start", "up", "right", "down", "left",
++                    "l2", "r2", "l1", "r1", "triangle", "circle", "cross", "square"};
++                if (name.empty() || name == "none") return 0;
++                for (int b = 0; b < 16; ++b)
++                    if (name == kBits[b]) return (uint16_t)(1u << b);
++                throw std::runtime_error(fmt::format(
++                    "[controller.mouse_wheel] {}: unknown PS1 button '{}'", key, name));
++            };
++            const auto frames = [&](const char* key, int fallback, int lo, int hi) {
++                if (!mw.contains(key)) return fallback;
++                const auto n = toml::find<int64_t>(mw, key);
++                if (n < lo || n > hi)
++                    throw std::runtime_error(fmt::format(
++                        "[controller.mouse_wheel] {} out of range ({}..{}): {}", key, lo, hi, n));
++                return static_cast<int>(n);
++            };
++            if (mw.contains("enabled"))
++                rt.controller_mouse_wheel_enabled = toml::find<bool>(mw, "enabled");
++            rt.controller_mouse_wheel_modifier = mask("modifier");
++            rt.controller_mouse_wheel_up = mask("up");
++            rt.controller_mouse_wheel_down = mask("down");
++            rt.controller_mouse_wheel_lead_frames = frames("lead_frames", 12, 0, 120);
++            rt.controller_mouse_wheel_pulse_frames = frames("pulse_frames", 3, 1, 30);
++            rt.controller_mouse_wheel_gap_frames = frames("gap_frames", 3, 1, 30);
++            rt.controller_mouse_wheel_release_frames = frames("release_frames", 30, 1, 240);
++        }
+     }
+ 
+     return rt;
+diff --git a/recompiler/src/config_loader.h b/recompiler/src/config_loader.h
+index bdb0b142f..f7f9f1865 100644
+--- a/recompiler/src/config_loader.h
++++ b/recompiler/src/config_loader.h
+@@ -676,6 +676,17 @@ struct RuntimeConfig {
+     double                controller_mouse_aim_yaw_sensitivity = 1.0;
+     double                controller_mouse_aim_pitch_sensitivity = 1.0;
+     bool                  controller_mouse_invert_y = false;
++    // [controller.mouse_wheel]: wheel notches -> short PS1 button presses,
++    // optionally inside a held modifier (see mouse_pad_adapter.h). Masks use
++    // the PS1 pad bit layout (select = bit 0 ... square = bit 15).
++    bool                  controller_mouse_wheel_enabled = false;
++    uint16_t              controller_mouse_wheel_modifier = 0;
++    uint16_t              controller_mouse_wheel_up = 0;
++    uint16_t              controller_mouse_wheel_down = 0;
++    int                   controller_mouse_wheel_lead_frames = 12;
++    int                   controller_mouse_wheel_pulse_frames = 3;
++    int                   controller_mouse_wheel_gap_frames = 3;
++    int                   controller_mouse_wheel_release_frames = 30;
+ 
+ };
+ 
+diff --git a/runtime/include/mouse_pad_adapter.h b/runtime/include/mouse_pad_adapter.h
+index c96ba54ae..e6c4af495 100644
+--- a/runtime/include/mouse_pad_adapter.h
++++ b/runtime/include/mouse_pad_adapter.h
+@@ -24,9 +24,26 @@ int      mouse_pad_enabled(void);
+ void     mouse_pad_set_focus(int focused);
+ void     mouse_pad_add_motion(int dx, int dy);
+ uint16_t mouse_pad_merge(uint16_t buttons, uint32_t host_buttons);
++uint16_t mouse_pad_merge_buttons(uint16_t buttons, uint32_t host_buttons);
+ void     mouse_pad_commit_frame(void);
+ void     mouse_pad_reset(void);
+ 
++/* Optional mouse-wheel -> PS1 button pulses (title configuration, off by
++ * default). Each wheel notch becomes one short press of `up_mask` (wheel away
++ * from the user) or `down_mask` (towards). When `modifier_mask` is non-zero it
++ * is held for the whole burst: pressed `lead_frames` before the first pulse and
++ * released `release_frames` after the last one (Syphon Filter: hold Select to
++ * open the inventory bar, L2/R2 cycle it). Masks use the PS1 pad bit layout
++ * (select=bit0 ... square=bit15); a press is an active-low AND on the word. */
++void     mouse_wheel_configure(int enabled, uint16_t modifier_mask, uint16_t up_mask,
++                               uint16_t down_mask, int lead_frames, int pulse_frames,
++                               int gap_frames, int release_frames);
++int      mouse_wheel_enabled(void);
++void     mouse_wheel_add(int notches);          /* >0 = away from the user */
++uint16_t mouse_wheel_merge(uint16_t buttons);
++void     mouse_wheel_commit_frame(void);
++void     mouse_wheel_reset(void);
++
+ #ifdef __cplusplus
+ }
+ #endif
+diff --git a/runtime/src/bios_hle.c b/runtime/src/bios_hle.c
+index 11a875f44..a063c83fa 100644
+--- a/runtime/src/bios_hle.c
++++ b/runtime/src/bios_hle.c
+@@ -38,6 +38,8 @@
+ #include "psx_cycles.h"
+ 
+ #include <stddef.h>
++#include <stdlib.h>
++#include <string.h>
+ 
+ /* fntrace.c — game-entry handoff latch (drives the boot turbo window). */
+ extern int fntrace_is_game_started(void);
+@@ -51,6 +53,7 @@ int (*g_psx_bios_hle_hook)(struct CPUState* cpu, uint32_t phys) = NULL;
+ static int s_call_hle_on     = 0;   /* service kernel calls in HLE */
+ static int s_boot_skip_on    = 0;   /* one-shot shell intercept */
+ static int s_shell_skipped   = 0;   /* boot skip already fired */
++static int s_openbios_compat_on = 0; /* OpenBIOS VBlank verifier compat */
+ 
+ /* Per-image anchors come from the LINKED recompiled BIOS itself
+  * (psx_bios_image, emitted into <stem>_dispatch.c from the BIOS profile's
+@@ -306,8 +309,52 @@ int psx_bios_hle_boot_turbo_active(void)
+ 
+ /* ── the hook ────────────────────────────────────────────────────────────── */
+ 
++/* ── OpenBIOS VBlank verifier compat ─────────────────────────────────────────
++ * OpenBIOS enqueues its pad/card VBlank handler (verifier 0x371C, handler
++ * 0x3E6C) in the priority-2 interrupt chain. Its verifier re-reads I_STAT
++ * bit 0. Games that later SysEnqIntRP their own priority-2 VBlank handler land
++ * AHEAD of it (head insertion) and acknowledge I_STAT inside it, so the
++ * OpenBIOS verifier sees 0 forever: pads stop being polled and every queued
++ * memory-card operation (e.g. _card_info A0:AB) never starts. Retail kernels
++ * do not have this dependency. Observed: Syphon Filter SCUS-94240 from guest
++ * frame ~600 (verifier called 256/256 times, handler 0 times).
++ *
++ * Fix: answer the verifier from "VBlank was pending when this exception was
++ * taken" (latched in interrupts.c) OR the live bit. Guarded by an exact
++ * instruction signature so it only ever replaces this exact OpenBIOS code. */
++uint32_t g_psx_exc_entry_pending = 0;
++
++static int openbios_vblank_verifier_matches(void)
++{
++    extern uint32_t psx_read_word(uint32_t addr);
++    static const uint32_t sig[] = {
++        0x3C03BF80u, /* lui  v1,0xBF80        */
++        0x8C621074u, /* lw   v0,0x1074(v1)    I_MASK */
++        0x00000000u,
++        0x30420001u, /* andi v0,v0,1          */
++        0x10400004u, /* beqz v0,+4            */
++        0x00000000u,
++        0x8C621070u, /* lw   v0,0x1070(v1)    I_STAT */
++    };
++    for (unsigned i = 0; i < sizeof(sig) / sizeof(sig[0]); i++)
++        if (psx_read_word(0x371Cu + i * 4u) != sig[i]) return 0;
++    return 1;
++}
++
++static int hle_openbios_vblank_verifier(struct CPUState* cpu)
++{
++    extern uint32_t i_stat, i_mask;
++    if (!openbios_vblank_verifier_matches()) return 0;
++    uint32_t pending = (i_stat | g_psx_exc_entry_pending) & 1u;
++    cpu->gpr[3] = 0xBF800000u;                       /* lui v1 side effect */
++    cpu->gpr[2] = (i_mask & 1u) ? pending : 0u;
++    return 1;                                        /* resume at $ra */
++}
++
+ static int bios_hle_dispatch(struct CPUState* cpu, uint32_t phys)
+ {
++    if (phys == 0x371Cu && s_openbios_compat_on)
++        return hle_openbios_vblank_verifier(cpu);
+     if (phys == 0xB0u) {
+         uint32_t fn = cpu->gpr[9]; /* $t1 — the PSY-Q thunk's function number */
+         int handled = s_call_hle_on ? hle_service_b0(cpu, fn) : 0;
+@@ -345,8 +392,17 @@ void psx_bios_hle_configure(int call_hle, int boot_skip)
+      * shell-skip latch must arm again or peers run the interactive shell and
+      * appear hung after netplay lockstep. */
+     s_shell_skipped = 0;
++    /* OpenBIOS VBlank verifier compat (see hle_openbios_vblank_verifier):
++     * on for the OpenBIOS image unless PSX_OPENBIOS_VBLANK_COMPAT=0. */
++    {
++        const char* e = getenv("PSX_OPENBIOS_VBLANK_COMPAT");
++        const char* id = psx_bios_image.image_id;
++        s_openbios_compat_on = (id && strstr(id, "OPENBIOS") &&
++                                !(e && e[0] == '0')) ? 1 : 0;
++    }
+     g_psx_bios_hle_hook =
+-        (s_call_hle_on || s_boot_skip_on) ? &bios_hle_dispatch : NULL;
++        (s_call_hle_on || s_boot_skip_on || s_openbios_compat_on)
++            ? &bios_hle_dispatch : NULL;
+ }
+ 
+ int psx_bios_hle_enabled(void)           { return s_call_hle_on; }
+diff --git a/runtime/src/debug_server.c b/runtime/src/debug_server.c
+index 18b862b06..1c6b8c7be 100644
+--- a/runtime/src/debug_server.c
++++ b/runtime/src/debug_server.c
+@@ -8472,6 +8472,16 @@ static void handle_mouse_camera_input(int id, const char *json)
+              id, dx, dy, aim ? 1 : 0);
+ }
+ 
++/* Swap to the next disc of the game's [game] discs roster (main.cpp
++ * runtime_mount_next_disc); applied on the main thread at the next event pump. */
++static void handle_disc_next(int id, const char *json)
++{
++    extern void psx_debug_request_next_disc(void);
++    (void)json;
++    psx_debug_request_next_disc();
++    send_fmt("{\"id\":%d,\"ok\":true,\"queued\":true}", id);
++}
++
+ static void handle_mouse_camera_stats(int id, const char *json)
+ {
+     PsxMouseCameraStats s;
+@@ -14232,6 +14242,7 @@ static const CmdEntry s_commands[] = {
+     { "route_record_marker", handle_route_record_marker },
+     { "route_record_status", handle_route_record_status },
+     { "mouse_camera_input", handle_mouse_camera_input },
++    { "disc_next",          handle_disc_next },
+     { "mouse_camera_stats", handle_mouse_camera_stats },
+     { "savestate",         handle_savestate },
+     { "savestate_status",  handle_savestate_status },
+diff --git a/runtime/src/interrupts.c b/runtime/src/interrupts.c
+index 519c8f57d..25a529255 100644
+--- a/runtime/src/interrupts.c
++++ b/runtime/src/interrupts.c
+@@ -2130,6 +2130,16 @@ irq_deliver_eval:
+      *     context.  The redirected code eventually calls ReturnFromException.
+      *   - Code 1: ReturnFromException — exit the loop entirely. */
+     uint32_t target_pc = (sr & 0x00400000u) ? 0xBFC00180u : 0x80000080u;
++    /* Latch the interrupt sources pending at exception entry. Kernel handler
++     * chains run every verifier in order; when an earlier (game) handler
++     * acknowledges I_STAT, a later BIOS verifier that re-reads I_STAT misses
++     * an interrupt that really did trigger this exception. bios_hle.c uses
++     * this latch for the OpenBIOS VBlank/pad verifier (see there). */
++    {
++        extern uint32_t i_stat, i_mask;
++        extern uint32_t g_psx_exc_entry_pending;
++        g_psx_exc_entry_pending = i_stat & i_mask;
++    }
+     /* Execute the installed vector through the ordinary guest dispatcher.
+      * Decoding LUI/ADDIU here skipped its instruction fetches and effects,
+      * charged data reads instead, and assumed every vector used that encoding.
+diff --git a/runtime/src/main.cpp b/runtime/src/main.cpp
+index 9d7649a3f..a985263c1 100644
+--- a/runtime/src/main.cpp
++++ b/runtime/src/main.cpp
+@@ -2338,6 +2338,11 @@ static bool pick_runtime_file(const char* title, const char* filter,
+  * different directories are distinct discs. The shared resolver preserves
+  * same-directory CUE/BIN alternatives and unambiguous relocated names. */
+ static std::vector<std::filesystem::path> g_disc_metadata_roster;
++/* 1-based roster position of the disc mounted now (0 = single-disc or an
++ * off-roster image). Drives the runtime menu's "Next disc" action. */
++static int g_disc_mounted_index = 0;
++/* Set by the TCP debug server ("disc_next"); consumed on the main thread. */
++static std::atomic<int> g_disc_next_requested{0};
+ static std::vector<std::string> g_disc_serials;
+ static std::vector<std::string> g_disc_netplay_fps;
+ 
+@@ -5238,7 +5243,12 @@ static int capture_pad_slot(int s, PsxNetPad* out) {
+         psx_mouse_camera_set_aim((host & PSX_MOUSE_RIGHT) != 0);
+         if (g_mouse_pad_enabled)
+             btn = mouse_pad_merge(btn, host);
++        else
++            btn = mouse_pad_merge_buttons(btn, host);
+     }
++    /* Mouse wheel -> button pulses ([controller.mouse_wheel]). Player 1 only. */
++    if (s == 0)
++        btn = mouse_wheel_merge(btn);
+ 
+     /* Analog axes. ANALOG and plugin-selected analog feed the raw stick only;
+      * the D-pad is never folded in, matching a real DualShock, which keeps
+@@ -5828,6 +5838,7 @@ static void sample_headless_pad_into_sio(int override) {
+ static void finalize_host_input_frame(void) {
+     pad_timeline_capture(s_frame_count);
+     mouse_pad_commit_frame();
++    mouse_wheel_commit_frame();
+     psx_mouse_camera_commit_frame();
+ }
+ 
+@@ -6259,6 +6270,7 @@ static PsxRuntimeUiContext g_runtime_ui_context;
+ static const char kRuntimeControllerRoute[] = "psx.controller_route";
+ static const char kRuntimeDiscChange[] = "psx.disc_change";
+ static const char kRuntimeDiscReinsert[] = "psx.disc_reinsert";
++static const char kRuntimeDiscNext[] = "psx.disc_next";
+ static const char *const kControllerRouteChoices[] = { "Port 1", "Port 2" };
+ 
+ static int runtime_ui_get_value(void*, const RecompRuntimeUiItem *item,
+@@ -6348,6 +6360,8 @@ static void runtime_ui_save(void*) {
+         host_osd_push("Settings changed live but could not be saved", 2200);
+ }
+ 
++static int runtime_mount_disc(const char *picked, int roster_index);
++
+ static int runtime_ui_change_disc(PsxRuntimeUiContext *context) {
+     static const char *const patterns[] = {
+         "*.cue", "*.chd", "*.bin", "*.iso", "*.img", "*.car"
+@@ -6359,6 +6373,15 @@ static int runtime_ui_change_disc(PsxRuntimeUiContext *context) {
+                             sizeof(picked)))
+         return 0;
+ 
++    if (!runtime_mount_disc(picked, 0)) return 0;
++    if (context && context->ui)
++        recomp_runtime_ui_close(context->ui);
++    return 1;
++}
++
++/* Mount `picked` in place of the current disc (tray open/close cycle).
++ * roster_index: 1-based position in [game] discs, or 0 when off-roster. */
++static int runtime_mount_disc(const char *picked, int roster_index) {
+     const auto resolved = PSXRecompV4::resolve_disc_path(picked);
+     const auto identity = PSXRecompV4::identify_disc(
+         picked, std::string(), 0, false, false);
+@@ -6389,11 +6412,34 @@ static int runtime_ui_change_disc(PsxRuntimeUiContext *context) {
+     char message[320];
+     std::snprintf(message, sizeof(message), "Disc changed: %s", leaf.c_str());
+     host_osd_push(message, 2400);
+-    if (context && context->ui)
+-        recomp_runtime_ui_close(context->ui);
++    g_disc_mounted_index = roster_index;
++    /* Save states are scoped per disc of a set (see savestate_set_disc_scope
++     * at boot); keep the scope on the disc that is mounted now. */
++    if (g_disc_metadata_roster.size() > 1 && roster_index > 0)
++        savestate_set_disc_scope(roster_index);
+     return 1;
+ }
+ 
++/* Swap to the next disc of the game's own roster ([game] discs), wrapping
++ * from the last to the first. Lets a multi-disc game's "insert disc N"
++ * prompt be answered without browsing for the image. */
++static int runtime_mount_next_disc(void) {
++    const int n = (int)g_disc_metadata_roster.size();
++    if (n < 2 || psx_netplay_active()) {
++        host_osd_push("This game has a single disc", 1800);
++        return 0;
++    }
++    const int cur = (g_disc_mounted_index >= 1 && g_disc_mounted_index <= n)
++                        ? g_disc_mounted_index : 1;
++    const int next = (cur % n) + 1;
++    const std::string path = g_disc_metadata_roster[(size_t)(next - 1)].string();
++    return runtime_mount_disc(path.c_str(), next);
++}
++
++extern "C" void psx_debug_request_next_disc(void) {
++    g_disc_next_requested.store(1);
++}
++
+ static int runtime_ui_run_action(void *opaque,
+                                  const RecompRuntimeUiItem *item) {
+     auto *context = static_cast<PsxRuntimeUiContext*>(opaque);
+@@ -6404,6 +6450,11 @@ static int runtime_ui_run_action(void *opaque,
+     }
+     if (std::strcmp(item->key, kRuntimeDiscChange) == 0)
+         return runtime_ui_change_disc(context);
++    if (std::strcmp(item->key, kRuntimeDiscNext) == 0) {
++        if (!runtime_mount_next_disc()) return 0;
++        if (context && context->ui) recomp_runtime_ui_close(context->ui);
++        return 1;
++    }
+     if (std::strcmp(item->key, kRuntimeDiscReinsert) == 0) {
+         if (!cdrom_has_disc() || psx_netplay_active()) return 0;
+         debug_force_cd_reinsert();
+@@ -6420,6 +6471,8 @@ static int runtime_ui_is_enabled(void*, const RecompRuntimeUiItem *item) {
+         return controller_port_swap_available();
+     if (std::strcmp(item->key, kRuntimeDiscChange) == 0)
+         return !psx_netplay_active();
++    if (std::strcmp(item->key, kRuntimeDiscNext) == 0)
++        return !psx_netplay_active() && g_disc_metadata_roster.size() > 1;
+     if (std::strcmp(item->key, kRuntimeDiscReinsert) == 0)
+         return !psx_netplay_active() && cdrom_has_disc();
+     return 1;
+@@ -6438,6 +6491,9 @@ static void runtime_settings_ui_ensure_created(void) {
+           "Move host controller 1 between console ports without restarting.",
+           RECOMP_RUNTIME_UI_CHOICE, 0, 1, 1, kControllerRouteChoices, 2,
+           nullptr },
++        { kRuntimeDiscNext, "Disc", "Next disc (swap)",
++          "Open the tray, swap to the game's next disc and close it. Use when the game asks for another disc.",
++          RECOMP_RUNTIME_UI_ACTION, 0, 0, 0, nullptr, 0, nullptr },
+         { kRuntimeDiscChange, "Disc", "Change disc...",
+           "Mount another disc for this session. Startup settings are unchanged.",
+           RECOMP_RUNTIME_UI_ACTION, 0, 0, 0, nullptr, 0, nullptr },
+@@ -7278,6 +7334,8 @@ static NetplayVblankEpilogue sdl_vblank_present_body(void) {
+             (void)psx_sdl_set_relative_mouse_mode(sdl_window, mouse_focus);
+             prior_mouse_focus = mouse_focus;
+         }
++        if (g_disc_next_requested.exchange(0))
++            (void)runtime_mount_next_disc();
+         /* Pump SDL events to prevent window freeze. */
+         SDL_Event ev;
+         while (SDL_PollEvent(&ev)) {
+@@ -7304,6 +7362,18 @@ static NetplayVblankEpilogue sdl_vblank_present_body(void) {
+                     close_controller();
+                     refresh_player_devices();
+                 }
++            } else if (ev.type == SDL_MOUSEWHEEL) {
++                /* One notch = one pulse; fractional (smooth/touchpad) scrolls
++                 * accumulate until a whole notch. */
++                static float s_wheel_acc = 0.0f;
++                float dy = (float)ev.wheel.y;
++                if (ev.wheel.direction == SDL_MOUSEWHEEL_FLIPPED) dy = -dy;
++                s_wheel_acc += dy;
++                const int notches = (int)s_wheel_acc;
++                if (notches) {
++                    s_wheel_acc -= (float)notches;
++                    mouse_wheel_add(notches);
++                }
+             } else if (ev.type == SDL_MOUSEMOTION) {
+                 if (g_mouse_camera_enabled)
+                     psx_mouse_camera_add_motion((int)ev.motion.xrel,
+@@ -13505,6 +13575,14 @@ int main(int argc, char** argv) {
+             mouse_pad_configure(g_mouse_pad_enabled,
+                                 g_mouse_pad_counts_per_frame,
+                                 g_mouse_pad_aim_counts_per_frame);
++            mouse_wheel_configure(gc.runtime.controller_mouse_wheel_enabled ? 1 : 0,
++                                  gc.runtime.controller_mouse_wheel_modifier,
++                                  gc.runtime.controller_mouse_wheel_up,
++                                  gc.runtime.controller_mouse_wheel_down,
++                                  gc.runtime.controller_mouse_wheel_lead_frames,
++                                  gc.runtime.controller_mouse_wheel_pulse_frames,
++                                  gc.runtime.controller_mouse_wheel_gap_frames,
++                                  gc.runtime.controller_mouse_wheel_release_frames);
+             PsxMouseCameraConfig mouse_camera{};
+             mouse_camera.enabled =
+                 gc.runtime.controller_mouse_camera_enabled ? 1 : 0;
+@@ -16461,6 +16539,7 @@ session_reboot:
+          * is the key the slot files already use. Single-disc titles pass 0 and
+          * keep their existing filenames untouched. */
+         savestate_set_disc_scope(game_discs.size() > 1 ? selected_disc_index : 0);
++        g_disc_mounted_index = game_discs.size() > 1 ? selected_disc_index : 0;
+         savestate_configure(memcard_dir.string().c_str(),
+                             memory_get_bios_checksum(), game_entry_pc,
+                             bios_token, openbios_ws);
+diff --git a/runtime/src/mouse_camera.c b/runtime/src/mouse_camera.c
+index 9dc234bdf..dccb889f6 100644
+--- a/runtime/src/mouse_camera.c
++++ b/runtime/src/mouse_camera.c
+@@ -96,11 +96,53 @@ void psx_mouse_camera_hook(CPUState* cpu, uint32_t site) {
+         psx_mouse_camera_reset();
+         return;
+     }
+-    if (cpu->read_word(s_config.application_state_addr) != 0u) {
++    /* Simple mode (application_state_addr / player_pointer_addr == 0): games
++     * whose facing routine receives the controlled object directly in a
++     * register (Syphon Filter 1, SCUS-94240) have no global player pointer
++     * chain to validate. The site + word check plus a RAM-pointer controller
++     * register are the gate; the site is only reached for the player object. */
++    if (s_config.application_state_addr &&
++        cpu->read_word(s_config.application_state_addr) != 0u) {
+         ++s_stats.rejected_state;
+         psx_mouse_camera_reset();
+         return;
+     }
++    if (!s_config.player_pointer_addr) {
++        controller = cpu->gpr[s_config.controller_reg];
++        s_stats.last_controller = controller;
++        if (!is_ram_pointer(controller)) {
++            ++s_stats.rejected_owner;
++            psx_mouse_camera_reset();
++            return;
++        }
++        if (s_config.invert_y) s_pending_y = -s_pending_y;
++        yaw = scaled(s_pending_x, s_aiming ? s_config.aim_yaw_sensitivity
++                                           : s_config.chase_yaw_sensitivity, 256);
++        pitch = s_aiming ? scaled(s_pending_y, s_config.aim_pitch_sensitivity, 96) : 0;
++        s_stats.last_yaw = yaw;
++        s_stats.last_pitch = pitch;
++        if (s_aiming) {
++            /* Mouse-only aim: while aiming the mouse owns the reticle, so the
++             * pad/keyboard turn vector is replaced every tick (zero when the
++             * mouse is still) and WASD cannot drift the crosshair. */
++            cpu->write_word(controller + s_config.vector_x_offset,
++                            (uint32_t)(yaw * 4096));
++            cpu->write_word(controller + s_config.vector_y_offset, 0u);
++            cpu->write_word(controller + s_config.vector_z_offset,
++                            (uint32_t)(pitch * 4096));
++            ++s_stats.applied_aim;
++        } else if (yaw) {
++            cpu->write_word(controller + s_config.vector_x_offset,
++                            (uint32_t)(yaw * 4096));
++            cpu->write_word(controller + s_config.vector_y_offset, 0u);
++            cpu->write_word(controller + s_config.vector_z_offset, 0u);
++            ++s_stats.applied_chase;
++        }
++        s_pending_x = 0;
++        s_pending_y = 0;
++        s_pending_age = 0;
++        return;
++    }
+     player = cpu->read_word(s_config.player_pointer_addr);
+     player_state = player ? cpu->read_word(player + s_config.player_state_offset) : 0u;
+     wrapper = player_state ? cpu->read_word(player_state + s_config.wrapper_offset) : 0u;
+diff --git a/runtime/src/mouse_pad_adapter.c b/runtime/src/mouse_pad_adapter.c
+index 1e8bc849c..78fc9529b 100644
+--- a/runtime/src/mouse_pad_adapter.c
++++ b/runtime/src/mouse_pad_adapter.c
+@@ -45,14 +45,26 @@ void mouse_pad_add_motion(int dx, int dy) {
+     s_pending_y = clamp_int(s_pending_y + dy, -cap, cap);
+ }
+ 
+-uint16_t mouse_pad_merge(uint16_t buttons, uint32_t host_buttons) {
+-    s_consume_x = s_consume_y = 0;
+-    if (!s_enabled || !s_focused) return buttons;
++static uint16_t map_buttons(uint16_t buttons, uint32_t host_buttons) {
+     if (host_buttons & PSX_MOUSE_LEFT)   buttons &= (uint16_t)~PAD_SQUARE;
+     if (host_buttons & PSX_MOUSE_RIGHT)  buttons &= (uint16_t)~PAD_L1;
+     if (host_buttons & PSX_MOUSE_MIDDLE) buttons &= (uint16_t)~PAD_SELECT;
+     if (host_buttons & PSX_MOUSE_X1)     buttons &= (uint16_t)~PAD_CIRCLE;
+     if (host_buttons & PSX_MOUSE_X2)     buttons &= (uint16_t)~PAD_TRIANGLE;
++    return buttons;
++}
++
++/* Buttons only, for when motion is owned by the direct mouse camera
++ * (mouse_camera.c) and the D-pad motion adapter is disabled. */
++uint16_t mouse_pad_merge_buttons(uint16_t buttons, uint32_t host_buttons) {
++    if (!s_focused) return buttons;
++    return map_buttons(buttons, host_buttons);
++}
++
++uint16_t mouse_pad_merge(uint16_t buttons, uint32_t host_buttons) {
++    s_consume_x = s_consume_y = 0;
++    if (!s_enabled || !s_focused) return buttons;
++    buttons = map_buttons(buttons, host_buttons);
+ 
+     const int aiming = (host_buttons & PSX_MOUSE_RIGHT) != 0;
+     const int threshold = aiming ? s_aim_threshold : s_threshold;
+@@ -86,3 +98,96 @@ void mouse_pad_reset(void) {
+     s_pending_x = s_pending_y = 0;
+     s_consume_x = s_consume_y = 0;
+ }
++
++/* ---- Mouse wheel -> button pulses -------------------------------------- */
++
++enum { WHEEL_IDLE, WHEEL_LEAD, WHEEL_PULSE, WHEEL_GAP, WHEEL_TAIL };
++
++static int      s_wheel_enabled = 0;
++static uint16_t s_wheel_modifier = 0, s_wheel_up = 0, s_wheel_down = 0;
++static int      s_wheel_lead = 12, s_wheel_pulse = 3, s_wheel_gap = 3, s_wheel_release = 30;
++static int      s_wheel_pending = 0;   /* queued notches, signed */
++static int      s_wheel_phase = WHEEL_IDLE;
++static int      s_wheel_timer = 0;
++static uint16_t s_wheel_button = 0;    /* button of the pulse in flight */
++
++static int clamp_frames(int v, int lo, int hi) { return v < lo ? lo : v > hi ? hi : v; }
++
++void mouse_wheel_configure(int enabled, uint16_t modifier_mask, uint16_t up_mask,
++                           uint16_t down_mask, int lead_frames, int pulse_frames,
++                           int gap_frames, int release_frames) {
++    s_wheel_enabled = enabled && (up_mask || down_mask);
++    s_wheel_modifier = modifier_mask;
++    s_wheel_up = up_mask;
++    s_wheel_down = down_mask;
++    s_wheel_lead = clamp_frames(lead_frames, 0, 120);
++    s_wheel_pulse = clamp_frames(pulse_frames, 1, 30);
++    s_wheel_gap = clamp_frames(gap_frames, 1, 30);
++    s_wheel_release = clamp_frames(release_frames, 1, 240);
++    mouse_wheel_reset();
++}
++
++int mouse_wheel_enabled(void) { return s_wheel_enabled; }
++
++void mouse_wheel_add(int notches) {
++    if (!s_wheel_enabled) return;
++    s_wheel_pending = clamp_int(s_wheel_pending + notches, -8, 8);
++}
++
++static void wheel_start_pulse(void) {
++    const int dir = s_wheel_pending > 0 ? 1 : -1;
++    s_wheel_pending -= dir;
++    s_wheel_button = dir > 0 ? s_wheel_up : s_wheel_down;
++    s_wheel_phase = WHEEL_PULSE;
++    s_wheel_timer = s_wheel_pulse;
++}
++
++uint16_t mouse_wheel_merge(uint16_t buttons) {
++    if (!s_wheel_enabled || s_wheel_phase == WHEEL_IDLE) return buttons;
++    buttons &= (uint16_t)~s_wheel_modifier;   /* 0 when no modifier */
++    if (s_wheel_phase == WHEEL_PULSE) buttons &= (uint16_t)~s_wheel_button;
++    return buttons;
++}
++
++/* One step per host input frame. */
++void mouse_wheel_commit_frame(void) {
++    if (!s_wheel_enabled) return;
++    switch (s_wheel_phase) {
++    case WHEEL_IDLE:
++        if (s_wheel_pending == 0) break;
++        if (s_wheel_modifier && s_wheel_lead > 0) {
++            s_wheel_phase = WHEEL_LEAD;
++            s_wheel_timer = s_wheel_lead;
++        } else {
++            wheel_start_pulse();
++        }
++        break;
++    case WHEEL_LEAD:
++        if (--s_wheel_timer <= 0) {
++            if (s_wheel_pending) wheel_start_pulse();
++            else { s_wheel_phase = WHEEL_TAIL; s_wheel_timer = s_wheel_release; }
++        }
++        break;
++    case WHEEL_PULSE:
++        if (--s_wheel_timer <= 0) { s_wheel_phase = WHEEL_GAP; s_wheel_timer = s_wheel_gap; }
++        break;
++    case WHEEL_GAP:
++        if (--s_wheel_timer <= 0) {
++            if (s_wheel_pending) wheel_start_pulse();
++            else if (s_wheel_modifier) { s_wheel_phase = WHEEL_TAIL; s_wheel_timer = s_wheel_release; }
++            else s_wheel_phase = WHEEL_IDLE;
++        }
++        break;
++    case WHEEL_TAIL:
++        if (s_wheel_pending) wheel_start_pulse();
++        else if (--s_wheel_timer <= 0) s_wheel_phase = WHEEL_IDLE;
++        break;
++    }
++}
++
++void mouse_wheel_reset(void) {
++    s_wheel_pending = 0;
++    s_wheel_phase = WHEEL_IDLE;
++    s_wheel_timer = 0;
++    s_wheel_button = 0;
++}
+diff --git a/runtime/tests/test_mouse_camera.c b/runtime/tests/test_mouse_camera.c
+index 4bf71d6ac..3c6082348 100644
+--- a/runtime/tests/test_mouse_camera.c
++++ b/runtime/tests/test_mouse_camera.c
+@@ -97,5 +97,52 @@ int main(void) {
+     assert(stats.rejected_word == 1);
+     assert(stats.last_yaw == -6);
+     assert(stats.last_pitch == 5);
++
++    /* Simple mode (no player pointer chain, e.g. SF1): the controller
++     * register is the gate, chase never touches pitch, and while aiming the
++     * turn vector is overwritten even without motion so the pad cannot
++     * drift the reticle. */
++    {
++        PsxMouseCameraConfig simple = config;
++        simple.application_state_addr = 0u;
++        simple.player_pointer_addr = 0u;
++        simple.desired_pitch_offset = 0u;
++        simple.rendered_pitch_offset = 0u;
++        memset(ram, 0, sizeof(ram));
++        write_word(simple.facing_site, simple.facing_expected);
++        cpu.gpr[18] = 0x80006000u;
++        psx_mouse_camera_configure(&simple);
++        psx_mouse_camera_set_focus(1);
++
++        psx_mouse_camera_add_motion(8, 5);
++        psx_mouse_camera_hook(&cpu, simple.facing_site);
++        assert((int32_t)read_word(0x800060CCu) == 6 * 4096);
++        assert((int32_t)read_word(0x800060D4u) == 0);
++
++        /* Not aiming and no motion: the pad vector is left alone. */
++        write_word(0x800060CCu, 0x1234u);
++        psx_mouse_camera_hook(&cpu, simple.facing_site);
++        assert(read_word(0x800060CCu) == 0x1234u);
++
++        /* Aiming: pad input is replaced by the mouse, zero when still. */
++        psx_mouse_camera_set_aim(1);
++        write_word(0x800060D4u, 0x5678u);
++        psx_mouse_camera_hook(&cpu, simple.facing_site);
++        assert(read_word(0x800060CCu) == 0u);
++        assert(read_word(0x800060D4u) == 0u);
++        psx_mouse_camera_add_motion(-3, 10);
++        psx_mouse_camera_hook(&cpu, simple.facing_site);
++        assert((int32_t)read_word(0x800060CCu) == -6 * 4096);
++        assert((int32_t)read_word(0x800060D4u) == 5 * 4096);
++
++        /* A non-RAM controller register fails closed. */
++        cpu.gpr[18] = 0u;
++        psx_mouse_camera_add_motion(4, 4);
++        psx_mouse_camera_hook(&cpu, simple.facing_site);
++        psx_mouse_camera_get_stats(&stats);
++        assert(stats.rejected_owner == 1);
++        assert(stats.applied_aim == 2);
++        assert(stats.applied_chase == 1);
++    }
+     return 0;
+ }

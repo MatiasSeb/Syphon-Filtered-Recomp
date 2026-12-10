@@ -1,0 +1,35 @@
+# Registro de juegos de la colección (formato propio, lo lee el launcher).
+# Las rutas a discos NO van aquí: el launcher las guarda en la config local del usuario.
+# Seriales verificados 2026-12-07 con `python tools/verify_discs.py --root "<carpeta de tus discos>"`.
+
+[collection]
+name = "Syphon Filter Recomped"
+framework = "psxrecomp"
+
+[[game]]
+id = "sf1"
+title = "Syphon Filter"
+year = 1999
+region = "USA"
+revision = "v1.1"
+discs = ["SCUS-94240"]
+executable = "sf1"
+project_dir = "games/sf1"
+
+[[game]]
+id = "sf2"
+title = "Syphon Filter 2"
+year = 2000
+region = "USA"
+discs = ["SCUS-94451", "SCUS-94492"]
+executable = "sf2"
+project_dir = "games/sf2"
+
+[[game]]
+id = "sf3"
+title = "Syphon Filter 3"
+year = 2001
+region = "USA"
+discs = ["SCUS-94640"]
+executable = "sf3"
+project_dir = "games/sf3"

@@ -1,0 +1,37 @@
+format_version = 5
+id = "sf1.presentation.widescreen"
+version = "1.0.0"
+name = "Widescreen"
+author = "syphon-filter-collection"
+description = "Wider field of view for Syphon Filter (SCUS-94240): the framework's GTE squash + wide presentation, with HUD and menus kept at native proportions ([widescreen] in game.toml). FMVs stay 4:3 pillarboxed."
+resolver = "declarative"
+save_compatibility = "shared"
+
+[[target]]
+game_id = "SCUS-94240"
+
+[[feature]]
+id = "widescreen"
+name = "Widescreen"
+description = "Disabled by default. Objects at the far left/right edges may pop in late because the game still culls for a 4:3 view."
+group = "Visual"
+default_enabled = false
+
+[[option]]
+feature = "widescreen"
+id = "aspect"
+label = "Aspect ratio"
+type = "choice"
+default = "16:9"
+
+[[option.choice]]
+value = "16:9"
+label = "16:9"
+
+[[option.choice]]
+value = "21:9"
+label = "21:9 (ultrawide)"
+
+[[plugin]]
+feature = "widescreen"
+id = "sf1.widescreen"

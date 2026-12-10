@@ -1,0 +1,121 @@
+# Autofilled by tools/new_project_layout/probe_disc.py from your legal dump.
+# Review before shipping. Runtime quirks / overlay seeds still need hand work.
+
+[game]
+name = "Syphon Filter 3"
+id = "SCUS-94640"
+players = 1
+exe = "disc/SCUS_946.40"
+# disc / discs: los escribe el launcher con los discos del jugador
+load_address = "0x80010000"
+entry_pc = "0x800FB368"
+text_size = "0x001CC000"
+stack_base = "0x801FFFF0"
+
+# Digests are for data Track 01 (first BINARY FILE / TRACK 01).
+[prepare_disc]
+out_dir = "disc"
+bin_name = "Syphon Filter 3 (USA).bin"
+cue_name = "Syphon Filter 3 (USA).cue"
+boot_exe = "SCUS_946.40"
+known_sizes = [691530336]
+known_md5 = [
+  "48624685dc393716302f2477a0b18c4f",
+]
+known_sha1 = [
+  "4abe30077c2b449ea68239083df7932d47ae0b69",
+]
+known_crc32 = [
+  "3656471f",
+]
+
+[recompiler]
+seeds = "seeds/ghidra_funcs.txt"
+bios_config = "psxrecomp/bios/OpenBIOS.toml"
+out_dir = "generated"
+strict = true
+
+[runtime]
+# Mismo motor que SF2 (Eidetic/Bend): overlays instalados en la ventana de texto del EXE.
+cpu_text_overlay_capture = true
+bios_hle = false
+fast_boot = true
+window_title = "Syphon Filter 3 Recompiled"
+memcard_dir = "saves"
+overlay_cache = true
+
+[video]
+renderer = "opengl"
+aspect_ratio = "4:3"
+
+# Widescreen: mod sf3.presentation.widescreen (plugins/sf3_widescreen.c). Mismo bloque que SF2.
+# widescreen.cull se emite en el C generado: cambiarlo requiere regenerar.
+[widescreen]
+native_wide = true
+gte_game_mode = true
+nw_phase_backdrop = false
+nw_full_mirror = true
+nw_guest_projection = true
+nw_world_min_polygons = 64
+
+[widescreen.cull]
+auto_screen_x = true
+screen_h_imms = ["0xE0", "0xF0", "0xF1"]
+
+[controller]
+default_mode = "digital"
+# Mouse: movimiento -> mouse_camera; botones: izq = Cuadrado, der = L1 (apuntar).
+mouse_pad = false
+
+[controller.mouse_camera]
+# SF3 SCUS-94640. Hallado comparando código con SF2 (SCUS-94451, port alexbeavs):
+# - facing_site: firma de opcodes ±96 instr. alrededor del sitio de SF2 0x80053464 ->
+#   SF3 0x800549C4 (190/192 coincidencias, misma palabra 0x8EA30034). El mismo método
+#   encuentra el sitio conocido de SF1 (0x80037B08) como mejor candidato.
+# - application_state_addr / player_pointer_addr: votación sobre las 38 / 399 referencias
+#   lui+lw de SF2 (0x8011EE90 / 0x8012A574) emparejadas por ventana de código ->
+#   0x80121B88 (30/30) y 0x8012D79C (39/39).
+# - wrapper/owner: en la función de facing de SF3 los campos 0xE0/0xDC de SF2 pasan a
+#   wrapper 0xF8 (SF2: 0xE0); owner sigue en 0xDC. 0x20, 0xA4, 0x8E8, 0x918, 0xCC.. sin cambios.
+# Validado en vivo 2026-12-08 leyendo RAM (ver NOTES.md): owner_offset 0xDC, no 0xF4.
+enabled = true
+facing_site = "0x800549C4"
+facing_expected = "0x8EA30034"
+application_state_addr = "0x80121B88"
+player_pointer_addr = "0x8012D79C"
+player_state_offset = "0x20"
+wrapper_offset = "0xF8"
+base_offset = "0xA4"
+owner_offset = "0xDC"
+desired_pitch_offset = "0x8E8"
+rendered_pitch_offset = "0x918"
+vector_x_offset = "0xCC"
+vector_y_offset = "0xD0"
+vector_z_offset = "0xD4"
+controller_reg = 18
+chase_yaw_sensitivity = 0.75
+chase_pitch_sensitivity = 1.0
+aim_yaw_sensitivity = 1.00
+aim_pitch_sensitivity = 1.00
+invert_y = false
+
+# Online mount gate: digests + track count + optional TOC fingerprint
+# (see docs/NETPLAY.md).
+[controller.mouse_wheel]
+# Rueda del mouse = cambiar arma, como en el control de PS1: mantener Select abre la
+# barra de inventario y L2 / R2 la recorren (confirmado por el usuario, 2026-12-10).
+# Rueda hacia arriba = arma anterior (L2), hacia abajo = siguiente (R2). Select se
+# suelta release_frames después del último giro. Tiempos en cuadros de 60 Hz.
+enabled = true
+modifier = "select"
+up = "l2"
+down = "r2"
+lead_frames = 12
+pulse_frames = 3
+gap_frames = 4
+release_frames = 30
+
+[netplay]
+require_cue = true
+required_tracks = 1
+required_disc_fp = "d1f6f599489032f4ce1a0566312a7dd798ce95da159cd532a740cc31ed4788de"

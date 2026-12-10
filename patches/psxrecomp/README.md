@@ -1,0 +1,26 @@
+# Cambios locales sobre psxrecomp
+
+El submódulo `psxrecomp/` está fijado al fork `Alexbeav/psxrecomp` en `c3cf19ad`. Estos
+parches se aplican encima con `bash tools/apply_psxrecomp_patch.sh` (antes de generar o
+compilar cualquier juego).
+
+`0001-syphon-filter-recomped.patch` toca:
+
+| Archivo | Para qué |
+|---|---|
+| `runtime/src/mouse_camera.c`, `runtime/src/mouse_pad_adapter.c`, `runtime/include/mouse_pad_adapter.h` | Mouse 1:1: "modo simple" sin cadena de puntero al jugador (SF1), el mouse manda en la mira mientras se apunta, y solo botones cuando la cámara la mueve el mouse directo |
+| `recompiler/src/config_loader.cpp` | `application_state_addr` / `player_pointer_addr` pasan a ser opcionales en `[controller.mouse_camera]` |
+| `runtime/src/bios_hle.c` | Compatibilidad con el verificador de VBlank de OpenBIOS |
+| `runtime/src/interrupts.c` | Guarda las fuentes de interrupción pendientes al entrar a la excepción |
+| `runtime/src/main.cpp`, `runtime/src/debug_server.c` | Cambio al siguiente disco del juego (`disc_next`, `psx_debug_request_next_disc`, lo usa el plugin de SF2) |
+| `runtime/tests/test_mouse_camera.c` | Tests del modo simple |
+| `runtime/src/mouse_pad_adapter.c`, `runtime/src/main.cpp`, `recompiler/src/config_loader.*` | Rueda del mouse → pulsos de botón de PS1 (`[controller.mouse_wheel]`: modificador mantenido + botón por paso). Apagado si el `game.toml` no lo activa |
+
+Son fixes genéricos: la idea es ofrecerlos upstream (docs/ARQUITECTURA.md, decisión 7) y borrar
+el parche cuando el fork los tenga.
+
+Regenerar el parche después de tocar el submódulo:
+
+```bash
+git -C psxrecomp diff --binary > patches/psxrecomp/0001-syphon-filter-recomped.patch
+```

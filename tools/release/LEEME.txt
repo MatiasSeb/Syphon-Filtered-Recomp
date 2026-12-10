@@ -1,0 +1,62 @@
+SYPHON FILTER RECOMPED
+======================
+
+Syphon Filter 1, 2 y 3 (PlayStation, USA) recompilados a nativo para Windows,
+con mouse 1:1 y pantalla ancha. Proyecto de fans, no oficial.
+
+Este paquete NO trae nada de los juegos: ni discos, ni BIOS, ni código sacado de
+ellos. Necesitas tus propios discos en formato .cue/.bin:
+  - Syphon Filter (USA) v1.1 ........ SCUS-94240
+  - Syphon Filter 2 (USA) disco 1 ... SCUS-94451
+  - Syphon Filter 2 (USA) disco 2 ... SCUS-94492
+  - Syphon Filter 3 (USA) ........... SCUS-94640
+
+REQUISITOS
+  - Windows 10 u 11 de 64 bits.
+  - Tarjeta de video con OpenGL.
+  - Unos 2 GB libres: ~800 MB de herramientas de compilación (una sola vez para
+    los tres juegos) y ~350 MB por juego instalado.
+  - Internet solo la primera vez, para bajar las herramientas (~200 MB).
+
+CÓMO JUGAR
+  1. Descomprime esta carpeta donde quieras, con una ruta corta (por ejemplo
+     C:\Juegos\SyphonFilterRecomped).
+  2. Abre SyphonFilterRecomped.exe.
+     Si Windows muestra "Windows protegió tu PC" (SmartScreen), es porque el
+     programa no tiene firma digital: aprieta "Más información" y "Ejecutar de
+     todas formas".
+  3. Aprieta "Carpeta de mis discos..." y elige la carpeta donde están tus .cue.
+     El launcher reconoce cada disco por su serial.
+  4. En cada juego aprieta INSTALAR. La primera vez se bajan las herramientas de
+     compilación y el juego se genera desde tu disco y se compila en tu PC.
+     Tarda unos minutos.
+  5. Aprieta JUGAR.
+
+CONFIGURAR
+En "Configurar" de cada juego: gráficos (presets Fiel y Mejorado), pantalla ancha,
+audio, controles de teclado y mando, sensibilidad del mouse, comodidad (carga
+rápida, rebobinar) y tus partidas guardadas. La casilla "Igual en los 3 juegos"
+aplica el cambio a los tres.
+
+CONTROLES (por defecto)
+  Mouse: mover = girar la cámara / apuntar, clic derecho = apuntar,
+         clic izquierdo = disparar, rueda = cambiar de arma.
+  Teclado: W/S avanzar/retroceder, A/D paso lateral, Espacio saltar,
+           C agacharse, E acción, Tab cambiar arma, Enter pausa.
+  Dentro del juego: F7 guardado rápido, F8 rebobinar (si está activado),
+           F1 menú del juego, F9 avance rápido, Alt+Enter pantalla completa,
+           F3 medidor de FPS.
+Todo se puede cambiar en Configurar > Controles.
+
+DÓNDE QUEDAN TUS COSAS
+  - Memory cards (partidas): games\sf1\saves, games\sf2\saves, games\sf3\saves.
+    Respáldalas antes de borrar o actualizar esta carpeta.
+  - Ajustes y reportes de error: games\sfN\build-release.
+
+SI UN JUEGO SE CAE
+El launcher muestra una pantalla con el error. Aprieta "Copiar reporte" y pégalo
+al reportar el problema en https://github.com/MatiasSeb/Syphon-Filtered-Recomp/issues, diciendo qué estabas haciendo.
+
+Proyecto gratuito y NO comercial. Syphon Filter es marca de Sony Interactive
+Entertainment; este proyecto no está afiliado a Sony ni a Bend Studio.
+Licencias: LICENSE.txt y THIRD-PARTY-NOTICES.txt.

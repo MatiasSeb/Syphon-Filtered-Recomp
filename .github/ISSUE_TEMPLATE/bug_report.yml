@@ -1,0 +1,56 @@
+name: Reportar un problema / Report a problem
+description: Un juego se cae, se ve mal, no instala o algo no funciona. / A game crashes, looks wrong, won't install, or something doesn't work.
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Gracias por reportar. **No adjuntes discos, BIOS ni partes de los juegos.**
+        Thanks for reporting. **Don't attach discs, BIOS files or any game data.**
+  - type: dropdown
+    id: game
+    attributes:
+      label: Juego / Game
+      options:
+        - Syphon Filter (SF1)
+        - Syphon Filter 2 (SF2) — disco 1 / disc 1
+        - Syphon Filter 2 (SF2) — disco 2 / disc 2
+        - Syphon Filter 3 (SF3)
+        - Launcher / instalación (installer)
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Versión / Version
+      description: El número del zip (por ejemplo v0.1.0). / The zip's version (e.g. v0.1.0).
+      placeholder: v0.1.0
+    validations:
+      required: true
+  - type: textarea
+    id: what
+    attributes:
+      label: Qué pasó / What happened
+      description: Qué estabas haciendo, en qué misión o pantalla, y qué esperabas que pasara. / What you were doing, which mission or screen, and what you expected.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Cómo repetirlo / How to reproduce
+      description: Si pasa siempre en el mismo lugar, los pasos para llegar ahí. / If it always happens in the same place, the steps to get there.
+  - type: textarea
+    id: report
+    attributes:
+      label: Reporte de error / Crash report
+      description: |
+        Si el juego se cayó, el launcher muestra una pantalla de error: aprieta **Copiar reporte** y pégalo aquí.
+        Si falló la instalación, pega el final de `games\sfN\install.log`.
+        If the game crashed, the launcher shows an error screen: click **Copiar reporte** (Copy report) and paste it here.
+        If the install failed, paste the end of `games\sfN\install.log`.
+      render: text
+  - type: input
+    id: system
+    attributes:
+      label: Windows y tarjeta de video / Windows and GPU
+      placeholder: Windows 11, NVIDIA RTX 3060

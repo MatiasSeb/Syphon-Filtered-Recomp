@@ -1,0 +1,84 @@
+# Datos de los juegos: NUNCA al repo
+*.bin
+*.cue
+*.iso
+*.img
+*.chd
+*.ecm
+*.pbp
+*.BIN
+SCPH*
+bios/
+
+# Código generado y capturas locales de PSXRecomp
+generated/
+**/generated/
+overlay_captures.json
+**/overlay_captures.json
+*.ovlcache
+
+# Saves y estados
+*.mcd
+*.mcr
+*.sav
+*.state
+savestates/
+memcards/
+
+# Build
+build/
+out/
+cmake-build-*/
+*.exe
+*.dll
+*.pdb
+*.obj
+*.o
+*.a
+*.lib
+
+# Editor / SO
+.vs/
+.vscode/
+.idea/
+Thumbs.db
+desktop.ini
+__pycache__/
+
+# Extraído del disco por tools/new_game.py
+games/*/disc/
+
+# Junctions locales a los submódulos de la raíz (tools/new_game.py)
+games/*/psxrecomp
+games/*/recomp-ui
+games/*/build-release/
+games/*/*.log
+build-recompiler/
+*.log
+
+# Launcher de la colección: build local y estado del usuario
+launcher/build/
+launcher/configure.log
+collection_state.ini
+# Arte del launcher capturado del disco del usuario (tools/capture_art.py): nunca al repo
+launcher/art/
+
+# Builds por juego (debug y release), diagnósticos y saves locales
+games/*/build-*/
+games/*/diag/
+games/*/saves/
+# Temporales de escritura de config del launcher
+*.tmp
+# Sondeo del disco local (ruta del .cue del usuario); se regenera con tools/new_game.py
+games/*/disc_probe.json
+
+# Release armado por tools/package_release.sh
+dist/
+games/*/install.log
+
+# Notas internas del desarrollo (rutas locales): no van al repo. Lo público está en docs/.
+CLAUDE.md
+KICKOFF.md
+
+# Fuente de SDL3 que baja tools/build_release.sh
+.cache/
