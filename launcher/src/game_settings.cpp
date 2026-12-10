@@ -1,5 +1,6 @@
 #include <algorithm>
 #include "game_settings.h"
+#include "memcard_io.h"
 
 #include "toml_lite.h"
 
@@ -224,6 +225,8 @@ bool write_widescreen_state(const fs::path& file, const std::string& pkg,
 
 // ---- memory cards (.mcd, 128 KiB: 16 bloques de 8 KiB, el 0 es el directorio) --------
 // Título de la partida: Shift-JIS de ancho completo -> ASCII (lo que usan los juegos USA).
+}  // namespace
+
 std::string sjis_title(const unsigned char* p, size_t n) {
     std::string out;
     for (size_t i = 0; i + 1 < n; i += 2) {
@@ -243,6 +246,8 @@ std::string sjis_title(const unsigned char* p, size_t n) {
     }
     return tl::trim(out);
 }
+
+namespace {
 
 MemoryCard read_card(const fs::path& path) {
     MemoryCard card;

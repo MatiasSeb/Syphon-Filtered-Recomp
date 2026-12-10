@@ -6,8 +6,14 @@ Each version has its own `## vX.Y.Z` section, used as the Release notes when the
 
 ## Sin publicar
 
+### Añadido
+- **Importar partidas** (Configurar → Partidas → Importar partidas...): trae partidas de memory card de otros emuladores (DuckStation, ePSXe, RetroArch...) o de una consola: tarjetas `.mcd`/`.mcr`/`.gme`/`.vgs` y partidas sueltas `.mcs`/`.psv`. Marca solas las del juego, avisa las de otro juego, y respalda tu memory card antes de cambiarla (`saves\respaldos`). Los save states de emuladores no sirven.
+
 ### Cambiado
 - Las herramientas de compilación que baja el launcher quedan fijadas a una versión probada (cmake-clang-v1 1.0.14) y la descarga se verifica antes de usarla: una versión nueva publicada por otros ya no puede romper la instalación.
+
+### Added (English)
+- **Import saves** (Configure → Saves → Import saves...): memory card saves from other emulators or a console (`.mcd`/`.mcr`/`.gme`/`.vgs` cards, `.mcs`/`.psv` single saves). Your card is backed up first. Emulator save states are not supported.
 
 ### Changed (English)
 - The build tools the launcher downloads are pinned to a tested version (cmake-clang-v1 1.0.14) and verified by SHA-256 before use.

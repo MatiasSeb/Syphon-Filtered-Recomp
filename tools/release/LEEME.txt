@@ -50,6 +50,9 @@ Todo se puede cambiar en Configurar > Controles.
 
 DÓNDE QUEDAN TUS COSAS
   - Memory cards (partidas): games\sf1\saves, games\sf2\saves, games\sf3\saves.
+    Para traer partidas de otro emulador (DuckStation, ePSXe...) o de una consola:
+    Configurar -> Partidas -> Importar partidas... Antes se guarda una copia de tu
+    memory card en saves\respaldos. Los save states de emuladores no sirven.
     Respáldalas antes de borrar o actualizar esta carpeta.
   - Ajustes y reportes de error: games\sfN\build-release.
 

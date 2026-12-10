@@ -13,6 +13,7 @@
 #include "controls_map.h"
 #include "crash_report.h"
 #include "installer.h"
+#include "memcard_io.h"
 #include "theme.h"
 
 #include <SDL3/SDL.h>
@@ -417,6 +418,15 @@ int main(int, char**) {
     // Carpeta de discos elegida en el diálogo del sistema (llega por callback).
     static std::mutex folder_mutex;
     static std::string folder_pick;
+    // Importar partidas (Configurar → Partidas): archivo elegido en el diálogo y lo leído.
+    static std::mutex import_mutex;
+    static std::string import_pick;
+    std::vector<CardSave> import_list;
+    std::vector<char> import_sel;      // marcadas para importar
+    std::string import_file;           // nombre del archivo leído, para el título
+    std::string import_report;         // resultado de la última importación
+    int import_card = 0;               // 0 = Memory card 1
+    bool import_replace = false;
     int section = kVideo;
     GameSettings settings;         // del juego abierto en la pantalla de juego
     std::vector<MemoryCard> cards;
@@ -572,6 +582,30 @@ int main(int, char**) {
         }
 
         if (input_cooldown > 0) --input_cooldown;
+        {
+            std::string pick;
+            {
+                std::lock_guard<std::mutex> lk(import_mutex);
+                pick.swap(import_pick);
+            }
+            if (!pick.empty() && loaded && in_game_screen) {
+                const GameEntry& gi = collection.games[selected];
+                std::string err;
+                import_report.clear();
+                if (read_save_source(utf8_to_path(pick), import_list, err)) {
+                    import_file = path_to_utf8(utf8_to_path(pick).filename());
+                    // Se marcan solas las partidas de este juego (por el serial del nombre).
+                    import_sel.assign(import_list.size(), 0);
+                    for (size_t k = 0; k < import_list.size(); ++k)
+                        for (const auto& ser : gi.serials)
+                            if (import_list[k].serial == ser) import_sel[k] = 1;
+                } else {
+                    import_list.clear();
+                    import_sel.clear();
+                    notify(err);
+                }
+            }
+        }
         {
             std::string pick;
             {
@@ -1463,6 +1497,86 @@ int main(int, char**) {
                 ImGui::SameLine();
 #endif
                 if (ImGui::Button("Actualizar")) cards = read_memory_cards(g);
+                ImGui::SameLine();
+                if (ImGui::Button("Importar partidas...")) {
+                    static const SDL_DialogFileFilter kFilters[] = {
+                        {"Memory cards y partidas de PS1", "mcd;mcr;mc;srm;ps;ddf;gme;vgs;mem;mcs;psv;bin"},
+                        {"Todos los archivos", "*"},
+                    };
+                    SDL_ShowOpenFileDialog(
+                        [](void*, const char* const* list, int) {
+                            if (list && list[0]) {
+                                std::lock_guard<std::mutex> lk(import_mutex);
+                                import_pick = list[0];
+                            }
+                        },
+                        nullptr, window, kFilters, 2, nullptr, false);
+                }
+                ImGui::SetItemTooltip("Trae partidas de una memory card de otro emulador (DuckStation, ePSXe, "
+                                      "RetroArch...) o de una consola: .mcd, .mcr, .gme, .mcs, .psv...\n"
+                                      "Los save states de emuladores no sirven: solo partidas de memory card.");
+
+                if (!import_list.empty()) {
+                    ImGui::Dummy(ImVec2(0, 8 * ui));
+                    group_heading(("Importar desde " + import_file).c_str());
+                    for (size_t k = 0; k < import_list.size(); ++k) {
+                        const CardSave& cs = import_list[k];
+                        bool mine = false;
+                        for (const auto& ser : g.serials) mine |= cs.serial == ser;
+                        ImGui::PushID((int)k);
+                        bool on = import_sel[k] != 0;
+                        if (ImGui::Checkbox("##sel", &on)) import_sel[k] = on ? 1 : 0;
+                        ImGui::SameLine();
+                        ImGui::TextUnformatted(cs.title.c_str());
+                        ImGui::SameLine();
+                        ImGui::TextDisabled("(%d bloque%s · %s)", cs.blocks, cs.blocks == 1 ? "" : "s",
+                                            cs.file.c_str());
+                        if (!mine) {
+                            ImGui::SameLine();
+                            ImGui::TextColored(theme::kWarn, cs.serial.empty() ? "de otro juego?" : "de otro juego");
+                        }
+                        ImGui::PopID();
+                    }
+                    ImGui::Spacing();
+                    ImGui::TextUnformatted("Copiar a:");
+                    ImGui::SameLine();
+                    ImGui::RadioButton("Memory card 1", &import_card, 0);
+                    ImGui::SameLine();
+                    ImGui::RadioButton("Memory card 2", &import_card, 1);
+                    ImGui::Checkbox("Reemplazar partidas con el mismo nombre", &import_replace);
+                    ImGui::SetItemTooltip("Si no, las que ya están en tu memory card se dejan como están.");
+                    int n_sel = 0;
+                    for (char c : import_sel) n_sel += c ? 1 : 0;
+                    ImGui::BeginDisabled(n_sel == 0);
+                    if (ImGui::Button("Importar marcadas")) {
+                        std::vector<const CardSave*> pick;
+                        for (size_t k = 0; k < import_list.size(); ++k)
+                            if (import_sel[k]) pick.push_back(&import_list[k]);
+                        const fs::path card = g.saves_dir / (import_card == 0 ? "card1.mcd" : "card2.mcd");
+                        std::string rep, err;
+                        const bool ok = import_saves(card, pick, import_replace, rep, err);
+                        import_report = ok ? rep : err;
+                        notify(ok ? "Partidas importadas" : "No se importó ninguna partida");
+                        if (ok) {
+                            import_list.clear();
+                            import_sel.clear();
+                        }
+                        cards = read_memory_cards(g);
+                    }
+                    ImGui::EndDisabled();
+                    ImGui::SameLine();
+                    if (ImGui::Button("Cancelar")) {
+                        import_list.clear();
+                        import_sel.clear();
+                        import_report.clear();
+                    }
+                    ImGui::TextDisabled("Antes de cambiar tu memory card se guarda una copia en "
+                                        "saves\\respaldos.");
+                }
+                if (!import_report.empty()) {
+                    ImGui::Spacing();
+                    ImGui::TextWrapped("%s", import_report.c_str());
+                }
                 break;
             }
             }

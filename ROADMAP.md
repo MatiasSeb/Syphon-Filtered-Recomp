@@ -17,7 +17,7 @@ blindar la instalación de los jugadores.
 
 | # | Qué | Por qué importa | Estado |
 |---|---|---|---|
-| 1 | **SF2: cambio a disco 2** al terminar el disco 1 (automático; plan B: F1 → Disc → Next disc, ya probado). | Si falla, SF2 no se puede terminar. | Sin probar |
+| 1 | **SF2: cambio a disco 2** al terminar el disco 1 (automático; plan B: F1 → Disc → Next disc, ya probado). Atajo: importar una partida cerca del final del disco 1 (Configurar → Partidas). | Si falla, SF2 no se puede terminar. | Sin probar |
 | 2 | **SF3: guardar y cargar partida**, y que aparezca en Configurar → Partidas. | Sin esto SF3 no se puede jugar en varias sesiones. | Sin probar |
 | 3 | **SF2 y SF3: recorrer más niveles** sin capturas de overlays (en SF1 se llegó a la misión 2 sin problemas). | Un overlay que falle puede colgar un nivel. | Sin probar |
 | 4 | **SF3: HUD en pantalla ancha** (misma config que SF2, verificada solo en SF2). | Se ve mal si está corrido. | Sin probar |
@@ -67,6 +67,9 @@ Otros pendientes de esta etapa:
 - [ ] Curva de aceleración opcional para trackpad.
 
 **Comodidad y contenido**
+- [ ] Exportar partidas (una o la tarjeta entera) para llevarlas a otro emulador.
+- [ ] Ver y administrar en el launcher los save states del juego (12 ranuras con
+      miniatura del runtime: `.pst` + `.thumb`).
 - [ ] Selector de misión con los códigos de trucos originales del juego (para volver a
       niveles ya jugados).
 - [ ] Estadísticas por juego (misiones completadas, precisión, tiempo) leídas de la
@@ -114,6 +117,11 @@ Otros pendientes de esta etapa:
       mantenido) y el medidor pasa de F (Disparar) a F3.
 
 **Launcher**
+- [x] **Importar partidas** de memory card de otros emuladores o de consola (tarjetas
+      `.mcd/.mcr/.gme/.vgs`, partidas sueltas `.mcs/.psv`) en Configurar → Partidas, con
+      respaldo previo (2026-12-10). Probado en una instalación aparte: las partidas de SF2
+      quedaron idénticas byte a byte. Sirve para saltar a puntos de prueba (disco 2 de SF2,
+      partidas de SF3).
 - [x] **Perfil global**: "Igual en los 3 juegos" en Gráficos/Pantalla, Audio, Controles,
       Mouse y Comodidad (activado por defecto). La pantalla ancha siempre es por juego.
 - [x] Esquema de teclado + mouse por acción y "Restaurar controles por defecto".
