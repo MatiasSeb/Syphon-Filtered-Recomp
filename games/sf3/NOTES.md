@@ -31,4 +31,6 @@ se corrió +0x18 respecto de SF2 pero el campo owner no. Pitch base+0x8E8/0x918 
 ## Partidas (2026-12-10)
 Partidas de memory card importadas desde un `.gme` (DexDrive) con el importador del launcher
 (Configurar → Partidas): GABRIEL, LOGAN y "SF3 Settings and Cheats". El juego las ve en la
-memory card 1, cargan y se juega bien. Falta confirmar guardar desde el juego.
+memory card 1, cargan y se juega bien. Guardar desde el juego también funciona. Con las
+partidas se probaron unos 25 niveles entre SF2 y SF3 sin cuelgues, y el HUD en pantalla ancha
+se ve bien.

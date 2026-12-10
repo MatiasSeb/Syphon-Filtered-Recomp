@@ -18,10 +18,10 @@ blindar la instalación de los jugadores.
 | # | Qué | Por qué importa | Estado |
 |---|---|---|---|
 | 1 | **SF2: cambio a disco 2** automático. Probado en vivo el 2026-12-10 con una partida importada (`.gme`): al pedir el disco 2 en la misión de escape del laboratorio, el plugin `sf2_disc_swap` lo cambió solo y el juego siguió. | Si falla, SF2 no se puede terminar. | **Hecho** |
-| 2 | **SF3: cargar partida** desde la memory card (2026-12-10, partidas GABRIEL y LOGAN importadas de un `.gme`): cargan y se juega bien. Falta confirmar guardar desde el juego y que aparezca en Configurar → Partidas. | Sin esto SF3 no se puede jugar en varias sesiones. | **Casi** |
-| 3 | **SF2 y SF3: recorrer más niveles** sin capturas de overlays (en SF1 se llegó a la misión 2 sin problemas). | Un overlay que falle puede colgar un nivel. | Sin probar |
-| 4 | **SF3: HUD en pantalla ancha** (misma config que SF2, verificada solo en SF2). | Se ve mal si está corrido. | Sin probar |
-| 5 | Presets **Fiel / Mejorado** vistos dentro del juego, y `frame_interpolation`: recomendarlo o quitarlo. | Hoy es "experimental" en las notas. | Sin probar |
+| 2 | **SF3: guardar y cargar partida** (2026-12-10): las partidas importadas de un `.gme` cargan, y guardar desde el juego funciona. | Sin esto SF3 no se puede jugar en varias sesiones. | **Hecho** |
+| 3 | **SF2 y SF3: recorrer niveles** sin capturas de overlays: probados unos 25 niveles cargando partidas (2026-12-10), sin cuelgues ni caídas. | Un overlay que falle puede colgar un nivel. | **Hecho** |
+| 4 | **SF3: HUD en pantalla ancha**: se ve bien, igual que en SF1 y SF2 (2026-12-10). | Se ve mal si está corrido. | **Hecho** |
+| 5 | Presets: **Mejorado** visto en los tres juegos (4×, suavizado, bilineal, corrección de geometría; 2026-12-10). Falta mirar **Fiel** dentro del juego y decidir `frame_interpolation` (hoy apagado). | Hoy es "experimental" en las notas. | **Casi** |
 
 **Blindar la instalación**
 
@@ -37,8 +37,8 @@ blindar la instalación de los jugadores.
 - Dependencia externa: el instalador baja el toolchain de RetroPorting-Toolchains. Ya está
   fijado (punto 6); si ese release se borrara, la instalación falla y habría que publicar
   una versión del launcher con otro pack.
-- SF2 y SF3 tienen menos horas de prueba que SF1 (puntos 3 y 4). El cambio de disco de SF2
-  y la carga de partidas de SF3 ya se probaron en vivo.
+- SF2 y SF3 ya se probaron en vivo (cambio de disco, partidas, ~25 niveles, HUD ancho);
+  falta solo jugarlos de principio a fin.
 - La primera instalación compila en el PC del jugador: un PC con poco espacio o antivirus
   agresivo puede fallar; el `install.log` y la plantilla de issues ayudan a diagnosticarlo.
 
