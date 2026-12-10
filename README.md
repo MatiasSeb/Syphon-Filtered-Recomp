@@ -30,8 +30,8 @@ compiled on your PC from your own disc. Free and non-commercial.
 | Mouse: girar caminando + apuntar 1:1 + clic para disparar | ✅ | ✅ | ✅ |
 | Pantalla ancha 16:9 / 21:9 | ✅ | ✅ | ✅ |
 | Hasta 4× resolución interna, corrección de geometría y texturas | ✅ | ✅ | ✅ |
-| Memory cards | ✅ | ✅ | ⏳ sin probar guardar |
-| Cambio de disco automático | — | ✅ | — |
+| Memory cards (y partidas importadas de otros emuladores) | ✅ | ✅ | ✅ cargar · ⏳ guardar |
+| Cambio de disco automático (probado en vivo) | — | ✅ | — |
 
 **Launcher** (`launcher/`): biblioteca de los tres juegos, que verifica tus discos por
 serial. Cada juego tiene su pantalla de configuración (gráficos, pantalla, audio, controles

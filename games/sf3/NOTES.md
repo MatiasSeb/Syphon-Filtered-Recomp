@@ -27,3 +27,8 @@ player+0x20 -> +0xF8 = wrapper 0x801FD2BC (correcto), wrapper+0xA4 = base 0x8012
 (correcto), y el puntero al jugador está en **wrapper+0xDC** (no 0xF4). En SF3 el wrapper
 se corrió +0x18 respecto de SF2 pero el campo owner no. Pitch base+0x8E8/0x918 = 38/34
 (ángulos chicos, plausibles). Config final: wrapper_offset 0xF8, owner_offset 0xDC.
+
+## Partidas (2026-12-10)
+Partidas de memory card importadas desde un `.gme` (DexDrive) con el importador del launcher
+(Configurar → Partidas): GABRIEL, LOGAN y "SF3 Settings and Cheats". El juego las ve en la
+memory card 1, cargan y se juega bien. Falta confirmar guardar desde el juego.

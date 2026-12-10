@@ -17,8 +17,8 @@ blindar la instalación de los jugadores.
 
 | # | Qué | Por qué importa | Estado |
 |---|---|---|---|
-| 1 | **SF2: cambio a disco 2** al terminar el disco 1 (automático; plan B: F1 → Disc → Next disc, ya probado). Atajo: importar una partida cerca del final del disco 1 (Configurar → Partidas). | Si falla, SF2 no se puede terminar. | Sin probar |
-| 2 | **SF3: guardar y cargar partida**, y que aparezca en Configurar → Partidas. | Sin esto SF3 no se puede jugar en varias sesiones. | Sin probar |
+| 1 | **SF2: cambio a disco 2** automático. Probado en vivo el 2026-12-10 con una partida importada (`.gme`): al pedir el disco 2 en la misión de escape del laboratorio, el plugin `sf2_disc_swap` lo cambió solo y el juego siguió. | Si falla, SF2 no se puede terminar. | **Hecho** |
+| 2 | **SF3: cargar partida** desde la memory card (2026-12-10, partidas GABRIEL y LOGAN importadas de un `.gme`): cargan y se juega bien. Falta confirmar guardar desde el juego y que aparezca en Configurar → Partidas. | Sin esto SF3 no se puede jugar en varias sesiones. | **Casi** |
 | 3 | **SF2 y SF3: recorrer más niveles** sin capturas de overlays (en SF1 se llegó a la misión 2 sin problemas). | Un overlay que falle puede colgar un nivel. | Sin probar |
 | 4 | **SF3: HUD en pantalla ancha** (misma config que SF2, verificada solo en SF2). | Se ve mal si está corrido. | Sin probar |
 | 5 | Presets **Fiel / Mejorado** vistos dentro del juego, y `frame_interpolation`: recomendarlo o quitarlo. | Hoy es "experimental" en las notas. | Sin probar |
@@ -37,7 +37,8 @@ blindar la instalación de los jugadores.
 - Dependencia externa: el instalador baja el toolchain de RetroPorting-Toolchains. Ya está
   fijado (punto 6); si ese release se borrara, la instalación falla y habría que publicar
   una versión del launcher con otro pack.
-- SF2 y SF3 tienen menos horas de prueba que SF1 (puntos 1-4).
+- SF2 y SF3 tienen menos horas de prueba que SF1 (puntos 3 y 4). El cambio de disco de SF2
+  y la carga de partidas de SF3 ya se probaron en vivo.
 - La primera instalación compila en el PC del jugador: un PC con poco espacio o antivirus
   agresivo puede fallar; el `install.log` y la plantilla de issues ayudan a diagnosticarlo.
 

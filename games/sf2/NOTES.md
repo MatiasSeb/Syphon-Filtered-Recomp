@@ -74,5 +74,10 @@ pide el siguiente disco (ciclo de tapa de 2 s, mismo camino que el menú "Next d
 Una petición cada 10 s como máximo. `SF2_AUTO_DISC=0` lo desactiva.
 Prueba: `SF2_AUTO_DISC_TEST=1` también dispara con "No Target Available" (0x800613D4);
 en la primera misión, al apretar R1 sin blanco, el estado del CD pasó a 0x12 (tapa
-abierta: ciclo de cambio en curso). El aviso real de disco 2 no se probó en vivo
-(requiere llegar al final del disco 1).
+abierta: ciclo de cambio en curso).
+
+**Probado en vivo (2026-12-10):** partida de memory card importada desde un `.gme` (DexDrive)
+con el importador del launcher (Configurar → Partidas). Al llegar al aviso de disco 2 en la
+misión de escape del laboratorio, el plugin pidió el disco, el ciclo de tapa cambió al disco 2
+y el juego siguió sin "Wrong DISC Inserted". El cambio en caliente de los emuladores falla en
+este juego porque no simula la tapa; nuestro ciclo de 2 s sí.
