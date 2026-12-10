@@ -61,6 +61,11 @@ tests/                  tests del código común (no necesitan los discos)
 - Biblioteca con los tres juegos: estado de los discos (verificados por serial), último
   jugado y tiempo jugado.
 - Instalador: baja el toolchain si falta, genera desde el disco y compila, con progreso.
+  El toolchain está **fijado** a `cmake-clang-v1` v1.0.14 de RetroPorting-Toolchains (no
+  `latest`) y la descarga se verifica con su SHA-256 antes de descomprimirla; un pack ya
+  instalado sirve si es de esa versión o más nueva. Para subir de versión se cambian
+  `kToolchainVersion`, `kToolchainUrl` y `kToolchainSha256` en `launcher/src/installer.cpp`
+  (el SHA sale de la página del release) y se prueba una instalación desde cero.
 - Configurar por juego: gráficos (presets Fiel / Mejorado), pantalla, audio, controles
   (esquema de teclado y mouse por acción), mouse, comodidad y partidas.
 - JUGAR abre el ejecutable del juego; el launcher se oculta o se cierra y vuelve con la

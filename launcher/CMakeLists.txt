@@ -61,7 +61,7 @@ target_include_directories(SyphonFilterRecomped PRIVATE
     "${SFC_ROOT}/recomp-ui/src/third_party")                     # stb_image.h
 target_link_libraries(SyphonFilterRecomped PRIVATE SDL3::SDL3-static)
 if(WIN32)
-    target_link_libraries(SyphonFilterRecomped PRIVATE opengl32)
+    target_link_libraries(SyphonFilterRecomped PRIVATE opengl32 bcrypt)
     if(MINGW)
         target_link_options(SyphonFilterRecomped PRIVATE -static -static-libgcc -static-libstdc++)
     endif()

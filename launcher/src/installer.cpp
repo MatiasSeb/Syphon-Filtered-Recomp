@@ -6,21 +6,30 @@
 #include <chrono>
 #include <cstdio>
 #include <fstream>
+#include <iterator>
+#include <vector>
 
 #ifdef _WIN32
 #ifndef WIN32_LEAN_AND_MEAN
 #define WIN32_LEAN_AND_MEAN
 #endif
 #include <windows.h>
+#include <bcrypt.h>
 #endif
 
 namespace fs = std::filesystem;
 
 namespace {
 
+// Toolchain portable fijado a una versión probada (no "latest": si RetroPorting-Toolchains
+// publica otra, la instalación de los jugadores no cambia). El SHA-256 es el que GitHub
+// muestra para el asset del release. Para subir de versión: cambiar las tres constantes y
+// probar una instalación desde cero (docs/ARQUITECTURA.md).
+const char* const kToolchainVersion = "1.0.14";
 const char* const kToolchainUrl =
-    "https://github.com/RetroPortingToolKit/RetroPorting-Toolchains/releases/latest/download/"
+    "https://github.com/RetroPortingToolKit/RetroPorting-Toolchains/releases/download/v1.0.14/"
     "cmake-clang-v1-windows-x64.zip";
+const char* const kToolchainSha256 = "28da9742385e7ff875b3d9311e8ed89dbdc84f27b6ecba2bc0d0acc11f6d2b4d";
 
 #ifdef _WIN32
 std::wstring widen(const std::string& s) {
@@ -71,6 +80,67 @@ bool json_num(const std::string& line, const char* key, double& out) {
 }
 
 // Pack portable: <raíz>/python/python.exe y <raíz>/bin/cmake.exe.
+// Versión del pack (retcomm-toolchain.json, "version": "1.0.14") como tupla; vacía si no hay.
+std::vector<int> pack_version(const fs::path& root) {
+    std::ifstream f(root / "retcomm-toolchain.json");
+    std::string text((std::istreambuf_iterator<char>(f)), std::istreambuf_iterator<char>());
+    std::vector<int> v;
+    const size_t k = text.find("\"version\"");
+    if (k == std::string::npos) return v;
+    size_t i = text.find('"', text.find(':', k) + 1);
+    if (i == std::string::npos) return v;
+    int cur = 0;
+    bool any = false;
+    for (++i; i < text.size() && text[i] != '"'; ++i) {
+        if (text[i] >= '0' && text[i] <= '9') { cur = cur * 10 + (text[i] - '0'); any = true; }
+        else if (text[i] == '.') { v.push_back(cur); cur = 0; }
+        else break;
+    }
+    if (any) v.push_back(cur);
+    return v;
+}
+
+std::vector<int> parse_version(const char* s) {
+    std::vector<int> v;
+    int cur = 0;
+    for (; *s; ++s) {
+        if (*s == '.') { v.push_back(cur); cur = 0; }
+        else cur = cur * 10 + (*s - '0');
+    }
+    v.push_back(cur);
+    return v;
+}
+
+#ifdef _WIN32
+// SHA-256 de un archivo en hex minúsculas (BCrypt de Windows); vacío si falla.
+std::string sha256_file(const fs::path& p) {
+    BCRYPT_ALG_HANDLE alg = nullptr;
+    BCRYPT_HASH_HANDLE h = nullptr;
+    std::string out;
+    if (BCryptOpenAlgorithmProvider(&alg, BCRYPT_SHA256_ALGORITHM, nullptr, 0) != 0) return out;
+    if (BCryptCreateHash(alg, &h, nullptr, 0, nullptr, 0, 0) == 0) {
+        std::ifstream f(p, std::ios::binary);
+        std::vector<char> buf(1 << 20);
+        bool ok = (bool)f;
+        while (ok && f) {
+            f.read(buf.data(), (std::streamsize)buf.size());
+            const auto n = f.gcount();
+            if (n > 0 && BCryptHashData(h, (PUCHAR)buf.data(), (ULONG)n, 0) != 0) ok = false;
+        }
+        unsigned char d[32];
+        if (ok && BCryptFinishHash(h, d, sizeof d, 0) == 0) {
+            static const char* hex = "0123456789abcdef";
+            for (unsigned char c : d) { out += hex[c >> 4]; out += hex[c & 15]; }
+        }
+        BCryptDestroyHash(h);
+    }
+    BCryptCloseAlgorithmProvider(alg, 0);
+    return out;
+}
+#endif
+
+// Un pack sirve si tiene python/ y bin/cmake.exe y es de la versión fijada o más nueva
+// (psxrecomp exige >= 1.0.14). Los más viejos se ignoran y se baja el fijado.
 fs::path find_pack(const fs::path& base) {
     std::error_code ec;
     if (base.empty() || !fs::exists(base, ec)) return {};
@@ -81,7 +151,9 @@ fs::path find_pack(const fs::path& base) {
         const fs::path pyroot = it->path().parent_path();
         if (pyroot.filename() != "python") continue;
         const fs::path root = pyroot.parent_path();
-        if (fs::exists(root / "bin" / "cmake.exe", ec)) return root;
+        if (fs::exists(root / "bin" / "cmake.exe", ec) &&
+            pack_version(root) >= parse_version(kToolchainVersion))
+            return root;
     }
     return {};
 }
@@ -238,6 +310,7 @@ bool Installer::ensure_toolchain() {
     if (pack.empty()) pack = find_pack(share / "psxrecomp" / "toolchains" / "cmake-clang-v1");
     if (pack.empty()) {
         set_phase(kToolchain, 0, "Descargando herramientas de compilación (~200 MB, una sola vez)...");
+        log(std::string("Toolchain fijado: cmake-clang-v1 ") + kToolchainVersion);
         std::error_code ec;
         fs::create_directories(cache, ec);
         const fs::path zip = cache / "cmake-clang-v1-windows-x64.zip.part";
@@ -267,8 +340,17 @@ bool Installer::ensure_toolchain() {
             s_.error = "No se pudo descargar el toolchain (sin internet?). Código " + std::to_string(rc) + ".";
             return false;
         }
+        set_phase(kToolchain, 0.82f, "Verificando la descarga...");
+        const std::string got = sha256_file(zip);
+        if (got != kToolchainSha256) {
+            fs::remove(zip, ec);
+            log("SHA-256 esperado " + std::string(kToolchainSha256) + ", recibido " + got);
+            std::lock_guard<std::mutex> lk(m_);
+            s_.error = "La descarga de las herramientas llegó dañada o no es la esperada. Vuelve a intentarlo.";
+            return false;
+        }
         set_phase(kToolchain, 0.85f, "Descomprimiendo herramientas...");
-        const fs::path dest = cache / "latest";
+        const fs::path dest = cache / kToolchainVersion;
         fs::create_directories(dest, ec);
         const int tr = run_process(q(sys / "tar.exe") + L" -xf " + q(zip) + L" -C " + q(dest), L"", kToolchain);
         fs::remove(zip, ec);

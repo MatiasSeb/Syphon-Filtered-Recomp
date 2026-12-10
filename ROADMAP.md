@@ -27,14 +27,16 @@ blindar la instalación de los jugadores.
 
 | # | Qué | Estado |
 |---|---|---|
-| 6 | Fijar la versión del toolchain (`cmake-clang-v1`) en el launcher en vez de `releases/latest`: si ese release cambia, la instalación de todos falla. | Pendiente |
+| 6 | Toolchain fijado a `cmake-clang-v1` v1.0.14 con verificación SHA-256 de la descarga (2026-12-10). SHA del launcher comparado con `sha256sum` sobre el zip real. | **Hecho** (falta una instalación completa desde un perfil vacío) |
 | 7 | Correr `tests/` en el workflow (hoy solo compila y empaqueta). | Pendiente |
 | 8 | Etiquetas del repo (topics): `static-recompilation`, `ps1`, `psxrecomp`, `syphon-filter` — se ponen en la página del repo. | Pendiente (usuario) |
 | 9 | Leer los primeros *Issues* de otros jugadores: la pantalla de error nunca se ha visto con un crash real. | Esperando reportes |
 
 **Riesgos**
 
-- Dependencia externa: el instalador baja el toolchain de RetroPorting-Toolchains (punto 6).
+- Dependencia externa: el instalador baja el toolchain de RetroPorting-Toolchains. Ya está
+  fijado (punto 6); si ese release se borrara, la instalación falla y habría que publicar
+  una versión del launcher con otro pack.
 - SF2 y SF3 tienen menos horas de prueba que SF1 (puntos 1-4).
 - La primera instalación compila en el PC del jugador: un PC con poco espacio o antivirus
   agresivo puede fallar; el `install.log` y la plantilla de issues ayudan a diagnosticarlo.

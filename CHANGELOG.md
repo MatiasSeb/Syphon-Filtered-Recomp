@@ -6,6 +6,12 @@ Each version has its own `## vX.Y.Z` section, used as the Release notes when the
 
 ## Sin publicar
 
+### Cambiado
+- Las herramientas de compilación que baja el launcher quedan fijadas a una versión probada (cmake-clang-v1 1.0.14) y la descarga se verifica antes de usarla: una versión nueva publicada por otros ya no puede romper la instalación.
+
+### Changed (English)
+- The build tools the launcher downloads are pinned to a tested version (cmake-clang-v1 1.0.14) and verified by SHA-256 before use.
+
 ## v0.1.0 — 2026-12-10
 
 Primera versión pública. / First public release.
