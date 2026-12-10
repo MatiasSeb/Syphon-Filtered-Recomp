@@ -29,7 +29,7 @@ hechas. Lo que sigue: cerrar los pendientes de abajo y empezar la v0.2.0.
 | # | Qué | Estado |
 |---|---|---|
 | 6 | Toolchain fijado a `cmake-clang-v1` v1.0.14 con verificación SHA-256 de la descarga. Probado de punta a punta el 2026-12-10 en carpeta nueva con perfil vacío: bajó la 1.0.14 desde la URL fija, pasó el SHA, se instaló en `.../cmake-clang-v1/1.0.14`, SF1 compiló (con toolchain de overlays) y abrió. | **Hecho** |
-| 7 | Correr `tests/` en el workflow (hoy solo compila y empaqueta). | Pendiente |
+| 7 | Tests en el workflow: `ctest` corre `mouse_aim` y `memcard_io` (importador de partidas con tarjetas sintéticas) antes de empaquetar; si fallan, no hay zip. | **Hecho** |
 | 8 | Etiquetas del repo (topics): `static-recompilation`, `ps1`, `psxrecomp`, `syphon-filter` — se ponen en la página del repo. | Pendiente (usuario) |
 | 9 | Leer los primeros *Issues* de otros jugadores: la pantalla de error nunca se ha visto con un crash real. | Esperando reportes |
 
