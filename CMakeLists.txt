@@ -24,6 +24,11 @@ if(SFC_BUILD_TESTS)
     add_executable(test_mouse_aim tests/test_mouse_aim.c)
     target_link_libraries(test_mouse_aim PRIVATE sf_engine_common)
     add_test(NAME mouse_aim COMMAND test_mouse_aim)
+
+    # Importador de partidas del launcher (tarjetas sintéticas, sin discos).
+    add_executable(test_memcard_io tests/test_memcard_io.cpp launcher/src/memcard_io.cpp)
+    target_include_directories(test_memcard_io PRIVATE launcher/src)
+    add_test(NAME memcard_io COMMAND test_memcard_io)
 endif()
 
 # ---------------------------------------------------------------------------

@@ -46,6 +46,12 @@ jobs:
           # Sin su sección en CHANGELOG.md no hay release: falla antes de compilar.
           tools/mingw.sh python -I tools/release_notes.py "$v" > /dev/null
 
+      - name: Tests (código común y launcher, sin discos)
+        run: |
+          tools/mingw.sh cmake -S . -B build-tests -G Ninja -DCMAKE_BUILD_TYPE=Release -DSFC_BUILD_TESTS=ON
+          tools/mingw.sh cmake --build build-tests
+          tools/mingw.sh ctest --test-dir build-tests --output-on-failure
+
       - name: Compilar y empaquetar
         run: bash tools/build_release.sh
 

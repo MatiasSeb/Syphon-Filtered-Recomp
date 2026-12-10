@@ -82,3 +82,4 @@ KICKOFF.md
 
 # Fuente de SDL3 que baja tools/build_release.sh
 .cache/
+build-tests/
