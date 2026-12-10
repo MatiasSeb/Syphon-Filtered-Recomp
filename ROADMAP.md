@@ -3,15 +3,16 @@
 Revisado el 2026-12-10. La arquitectura está en `docs/ARQUITECTURA.md` y lo que ya funciona en
 el README. Formato **Ahora / Después / Más adelante**. Lo hecho queda al final como registro.
 
-Estado: **v0.1.0 publicada** el 2026-12-10 en
-[MatiasSeb/Syphon-Filtered-Recomp](https://github.com/MatiasSeb/Syphon-Filtered-Recomp/releases)
-con release automático (GitHub Actions) y notas desde `CHANGELOG.md`, igual que Killer
-Instinct. Lo que sigue: probar con más horas de juego lo que nadie ha jugado todavía, y
-blindar la instalación de los jugadores.
+Estado: **v0.1.1** (2026-12-10) en
+[MatiasSeb/Syphon-Filtered-Recomp](https://github.com/MatiasSeb/Syphon-Filtered-Recomp/releases):
+importar partidas de otros emuladores y herramientas de compilación fijadas. Releases
+automáticos (GitHub Actions) con notas desde `CHANGELOG.md`, igual que Killer Instinct. Las
+pruebas en vivo de SF2 y SF3 (cambio de disco, partidas, ~25 niveles, HUD ancho) ya están
+hechas. Lo que sigue: cerrar los pendientes de abajo y empezar la v0.2.0.
 
 ---
 
-## Ahora — Revisar después del primer release
+## Ahora — Pendientes después de la v0.1.1
 
 **Probar jugando** (lo que nunca se ha visto funcionar)
 

@@ -6,6 +6,8 @@ Each version has its own `## vX.Y.Z` section, used as the Release notes when the
 
 ## Sin publicar
 
+## v0.1.1 — 2026-12-10
+
 ### Añadido
 - **Importar partidas** (Configurar → Partidas → Importar partidas...): trae partidas de memory card de otros emuladores (DuckStation, ePSXe, RetroArch...) o de una consola: tarjetas `.mcd`/`.mcr`/`.gme`/`.vgs` y partidas sueltas `.mcs`/`.psv`. Marca solas las del juego, avisa las de otro juego, y respalda tu memory card antes de cambiarla (`saves\respaldos`). Los save states de emuladores no sirven.
 
