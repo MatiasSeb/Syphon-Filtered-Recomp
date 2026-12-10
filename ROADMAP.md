@@ -27,7 +27,7 @@ blindar la instalación de los jugadores.
 
 | # | Qué | Estado |
 |---|---|---|
-| 6 | Toolchain fijado a `cmake-clang-v1` v1.0.14 con verificación SHA-256 de la descarga (2026-12-10). SHA del launcher comparado con `sha256sum` sobre el zip real. | **Hecho** (falta una instalación completa desde un perfil vacío) |
+| 6 | Toolchain fijado a `cmake-clang-v1` v1.0.14 con verificación SHA-256 de la descarga. Probado de punta a punta el 2026-12-10 en carpeta nueva con perfil vacío: bajó la 1.0.14 desde la URL fija, pasó el SHA, se instaló en `.../cmake-clang-v1/1.0.14`, SF1 compiló (con toolchain de overlays) y abrió. | **Hecho** |
 | 7 | Correr `tests/` en el workflow (hoy solo compila y empaqueta). | Pendiente |
 | 8 | Etiquetas del repo (topics): `static-recompilation`, `ps1`, `psxrecomp`, `syphon-filter` — se ponen en la página del repo. | Pendiente (usuario) |
 | 9 | Leer los primeros *Issues* de otros jugadores: la pantalla de error nunca se ha visto con un crash real. | Esperando reportes |
@@ -60,6 +60,10 @@ Otros pendientes de esta etapa:
 - [ ] `tools/build_all.sh` (parche + generar + compilar + release en un comando).
 - [ ] Ofrecer upstream los cambios de `patches/psxrecomp/`.
 - [ ] Capturas del launcher para el README (sin contenido del juego).
+- [ ] Idea, sin prioridad: zip "completo" para instalar sin internet (trae las herramientas
+      en una carpeta junto al exe, ~240 MB, con sus avisos de licencia). Hoy el launcher
+      busca las herramientas en el PC (compartidas con otros recomps del kit) y solo las
+      baja si no están.
 
 ## Más adelante
 
