@@ -1,30 +1,30 @@
-# Cambios
+# Cambios / Changelog
 
-Todos los cambios que le importan al jugador, versión por versión. El release de GitHub copia
-la sección de su versión como "Novedades" (ver `tools/release_notes.py`).
+Cada versión tiene su sección `## vX.Y.Z`. Al subir el tag, el texto de esa sección se usa como notas del Release (`tools/release_notes.py`). Sin sección, el Release no se publica. Lo que aún no sale se anota en `## Sin publicar`.
 
-Cómo usarlo: lo nuevo se anota en **Sin publicar** mientras se trabaja. Al sacar una versión,
-se cambia ese título por `## [X.Y.Z] - AAAA-MM-DD`, se deja un **Sin publicar** vacío arriba,
-se pone el mismo número en `VERSION` y se sube el tag `vX.Y.Z`.
+Each version has its own `## vX.Y.Z` section, used as the Release notes when the tag is pushed.
 
-Grupos: **Nuevo**, **Cambios**, **Arreglos**, **Quitado**.
+## Sin publicar
 
-## [Sin publicar]
+## v0.1.0 — 2026-12-10
 
-## [0.1.0] - 2026-12-10
+Primera versión pública. / First public release.
 
-Primera versión pública.
-
-### Nuevo
-
-- Syphon Filter 1, 2 y 3 recompilados a nativo para Windows, con un launcher para los tres.
-- **Mouse 1:1**: el mouse gira la cámara y apunta directo, clic derecho apunta, clic
-  izquierdo dispara y la rueda cambia de arma.
-- Pantalla ancha 16:9 / 21:9, hasta 4× de resolución interna y presets de gráficos
-  **Fiel** (como la PS1) y **Mejorado**.
-- Carga rápida, rebobinar (F8) y guardado rápido (F7).
+### Añadido
+- **Syphon Filter 1, 2 y 3** (PS1, USA) recompilados a nativo para Windows, con un launcher para los tres.
+- **Mouse 1:1:** el mouse gira la cámara y apunta directo; clic derecho apunta, clic izquierdo dispara y la rueda cambia de arma.
+- **Pantalla ancha** 16:9 / 21:9, hasta 4× de resolución interna y presets de gráficos **Fiel** (como la PS1) y **Mejorado**.
+- **Carga rápida**, rebobinar (F8) y guardado rápido (F7).
 - SF2 cambia solo al disco 2.
-- Controles de teclado y mando configurables, iguales en los tres juegos o por juego
-  ("Igual en los 3 juegos").
-- Al elegir la carpeta de discos, el launcher instala solo todos los juegos que encuentra.
-- Tiempo jugado por juego y pantalla de error con "Copiar reporte" si un juego se cae.
+- **Controles** de teclado y mando configurables, iguales en los tres juegos (**Igual en los 3 juegos**) o por juego.
+- **Instalación desde tus discos:** eliges la carpeta y el launcher genera y compila en tu PC todos los juegos que encuentra (la primera vez baja ~200 MB de herramientas).
+- Tiempo jugado por juego y pantalla de error con **Copiar reporte** si un juego se cae.
+
+### Added (English)
+- **Syphon Filter 1, 2 and 3** (PS1, USA) statically recompiled to native Windows, with one launcher for all three.
+- **True 1:1 mouse aim** (right click aims, left click fires, wheel switches weapons).
+- **Widescreen** 16:9 / 21:9, up to 4× internal resolution, **Faithful** and **Enhanced** graphics presets.
+- Fast loading, rewind (F8) and quick save (F7). SF2 swaps to disc 2 on its own.
+- Remappable keyboard and gamepad, shared across the three games or per game.
+- Install from your own discs: pick the folder and the launcher generates and builds every game it finds on your PC (first time downloads ~200 MB of tools).
+- Play time per game and a crash screen with **Copy report**.
