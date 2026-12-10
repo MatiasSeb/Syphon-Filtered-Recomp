@@ -71,12 +71,14 @@ issue. No adjuntes discos, BIOS ni partes de los juegos.
 
 ## Publicar una versión
 
-1. Cambiar el número en `VERSION` y, si hace falta, "Novedades" en
-   [`tools/release/NOTAS_RELEASE.md`](tools/release/NOTAS_RELEASE.md).
+1. En [`CHANGELOG.md`](CHANGELOG.md), cambiar el título **Sin publicar** por
+   `## [<versión>] - <fecha>` (y dejar un **Sin publicar** vacío arriba), y poner el mismo
+   número en `VERSION`. Esa sección sale como "Novedades" en el release.
 2. Subir el tag: `git tag v<versión> && git push origin v<versión>`.
 3. GitHub Actions ([`.github/workflows/release.yml`](.github/workflows/release.yml)) compila
    todo desde cero con `tools/build_release.sh`, arma el zip con su `.sha256` y crea el
-   release **en borrador** con las notas ya rellenadas. Se revisa y se publica desde la
+   release **en borrador** con las notas ya rellenadas (plantilla
+   [`tools/release/NOTAS_RELEASE.md`](tools/release/NOTAS_RELEASE.md) + el changelog). Se revisa y se publica desde la
    página de Releases.
 
 En local, lo mismo: `bash tools/build_release.sh` → `dist/SyphonFilterRecomped-v<versión>-windows-x64.zip`

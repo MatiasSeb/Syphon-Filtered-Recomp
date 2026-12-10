@@ -30,6 +30,7 @@ cp collection.toml VERSION "$OUT/"
 cp LICENSE "$OUT/LICENSE.txt"
 cp THIRD_PARTY.md "$OUT/THIRD-PARTY-NOTICES.txt"
 cp tools/release/LEEME.txt "$OUT/LEEME.txt"
+cp CHANGELOG.md "$OUT/CHANGELOG.txt"
 
 # 2. Framework en fuente: solo archivos versionados (con el parche aplicado en el árbol).
 copy_tracked() {   # $1 = carpeta con repo git, $2 = regex de rutas a excluir
