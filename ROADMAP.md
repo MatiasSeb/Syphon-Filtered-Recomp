@@ -41,25 +41,54 @@ blindar la instalación de los jugadores.
 - La primera instalación compila en el PC del jugador: un PC con poco espacio o antivirus
   agresivo puede fallar; el `install.log` y la plantilla de issues ayudan a diagnosticarlo.
 
-## Después
+## Después — v0.2.0 (mouse, comodidad e inglés)
 
+Elegido el 2026-12-10: alto valor para quien juega con mouse y teclado, esfuerzo medio y
+sin tocar lo difícil (60 FPS, online). Cada punto se anota en `CHANGELOG.md` al terminarlo.
+
+| # | Qué | Esfuerzo | Estado |
+|---|---|---|---|
+| 1 | **Mouse configurable:** botones del mouse reasignables (hoy derecho apunta, izquierdo dispara), sensibilidad horizontal y vertical por separado, y sensibilidad propia al apuntar con clic derecho. | Medio | Sin empezar |
+| 2 | **Saltar videos y diálogos** con una tecla (en esta versión de psxrecomp es un mod que no viene incluido: traerlo o escribirlo como plugin). | Medio | Sin empezar |
+| 3 | **Guardado rápido con ranuras** (10, con miniatura y fecha), como Killer Instinct; hoy solo F7/F8. | Medio | Sin empezar |
+| 4 | **Launcher en inglés** (sigue el idioma de Windows, se cambia a mano), como Killer Instinct. LEEME y notas ya son bilingües. | Medio | Sin empezar |
+| 5 | Aviso de versión nueva en el launcher (como Killer Instinct, se puede apagar). | Bajo | Sin empezar |
+
+Otros pendientes de esta etapa:
 - [ ] Perfil global en Controles y Mouse probado dentro del juego (Comodidad ya se probó).
-- [ ] Aviso de versión nueva en el launcher (como Killer Instinct, se puede apagar).
 - [ ] `tools/build_all.sh` (parche + generar + compilar + release en un comando).
 - [ ] Ofrecer upstream los cambios de `patches/psxrecomp/`.
 - [ ] Capturas del launcher para el README (sin contenido del juego).
 
 ## Más adelante
 
-**Juego**
+**Mouse y teclado**
+- [ ] Teclas directas a cada arma (1–9) además de la rueda.
 - [ ] Curva de aceleración opcional para trackpad.
-- [ ] Botones del mouse configurables (hoy: derecho apunta, izquierdo dispara).
-- [ ] Revisar `texture_lod`, `anisotropic_filtering` y `dithering` del runtime.
-- [ ] Saltar videos: en esta versión de psxrecomp es un mod que no viene incluido.
-- [ ] `CD Speed` (acelerador de cargas más agresivo): evaluar.
+
+**Comodidad y contenido**
+- [ ] Selector de misión con los códigos de trucos originales del juego (para volver a
+      niveles ya jugados).
+- [ ] Estadísticas por juego (misiones completadas, precisión, tiempo) leídas de la
+      memoria del juego.
+
+**Gráficos y audio**
+- [ ] 60 FPS reales (lógica desbloqueada). Difícil: la física va atada a los cuadros;
+      antes, decidir si la interpolación de cuadros (`frame_interpolation`) basta.
+- [ ] Texturas en alta resolución (packs de reemplazo): revisar si el runtime lo permite.
 - [ ] PGXP completo: build variante `-DPSX_PGXP_VARIANT=ON` (duplica el tiempo de
       compilación). Probarlo en SF1 antes de decidir.
+- [ ] Filtro CRT mejorado (curva, máscara de fósforo), como Killer Instinct.
+- [ ] Revisar `texture_lod`, `anisotropic_filtering` y `dithering` del runtime.
+- [ ] Música en mejor calidad, si los archivos del disco lo permiten: investigar.
+- [ ] `CD Speed` (acelerador de cargas más agresivo): evaluar.
 - [ ] PGO (`-DPSX_PGO=generate/use`) para el build de juego.
+
+**Multijugador** (SF2 y SF3 tienen versus a pantalla dividida, no cooperativo)
+- [ ] Versus local con dos mandos, o teclado + mando: confirmar que el modo corre bien.
+- [ ] Versus online con rollback por IP usando `lib/recomp-net` de psxrecomp (como
+      Killer Instinct). Lo más grande de la lista: después del versus local y de probar
+      SF2 y SF3 a fondo.
 
 **Launcher**
 - [ ] Botón "Recapturar arte" (`tools/capture_art.py`).
