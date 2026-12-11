@@ -10,7 +10,8 @@ inglés y aviso de versión nueva. Releases
 automáticos (GitHub Actions) con notas desde `CHANGELOG.md`, igual que Killer Instinct. Las
 pruebas en vivo de SF2 y SF3 (cambio de disco, partidas, ~25 niveles, HUD ancho) ya están
 hechas. Lo que sigue: la v0.3.0 (versus local, exportar partidas, selector de
-misión y texturas HD) y después la v0.4.0 (60 FPS y versus online).
+misión, texturas HD, PGXP, filtro CRT y 60 FPS reales) y después la v0.4.0 (versus online,
+estadísticas y launcher con mando).
 
 ---
 
@@ -73,9 +74,10 @@ Otros pendientes de esta etapa:
       busca las herramientas en el PC (compartidas con otros recomps del kit) y solo las
       baja si no están.
 
-## Próxima — v0.3.0 (versus local, armas y contenido)
+## Próxima — v0.3.0 (versus local, contenido y gráficos)
 
-Elegida el 2026-12-11. El versus local va primero porque el versus online (v0.4.0) depende
+Elegida el 2026-12-11; el 2026-12-11 se sumaron PGXP, filtro CRT y 60 FPS (los 60 FPS
+venían de la v0.4.0). El versus local va primero porque el versus online (v0.4.0) depende
 de que funcione.
 
 | # | Qué | Notas | Estado |
@@ -85,12 +87,16 @@ de que funcione.
 | 3 | **Exportar partidas** (una o la tarjeta entera) para llevarlas a otro emulador o consola. | Formatos: `.mcr`/`.mcd` (tarjeta cruda: DuckStation, ePSXe, PCSX, RetroArch `.srm`), `.gme` (DexDrive), `.vgs`, y `.mcs` para una sola partida. `.psv` (PS3) lleva firma: no se hace. | Hecho (sin publicar): botones en Configurar → Partidas |
 | 4 | **Selector de misión** con los códigos de trucos originales de cada juego, para volver a niveles ya jugados. | | Sin empezar |
 | 5 | **Texturas en alta resolución** (packs de reemplazo). | El runtime ya trae el lector de packs (`hd_texture_pack`, formato `Hashes.ini` + PNG) y su test, pero **no está conectado al render**: hay que tocarlo en psxrecomp (preguntar antes). Paso 1 hecho (2026-12-11, en `patches/psxrecomp`): volcado de texturas a PNG con las claves del lector, opción en Gráficos, probado en SF1. Paso 2: dibujar los packs en OpenGL (el shader lee la VRAM directo; cambio grande). | En curso · riesgo alto |
+| 6 | **PGXP completo** (geometría sin temblor, más precisa que `geometry_correction`). | Build variante `-DPSX_PGXP_VARIANT=ON`: duplica el tiempo de compilación en la PC del jugador. Probarlo en SF1 antes de decidir si va encendido por defecto o como opción. | Sin empezar |
+| 7 | **Filtro CRT mejorado** (curva de pantalla, máscara de fósforo), como Killer Instinct. | Hoy hay `crt_filter` raw/crt/composite/trinitron y scanlines. Ver si basta con un shader nuevo o hay que tocar el runtime (preguntar antes). | Sin empezar |
+| 8 | **60 FPS reales** (lógica desbloqueada, no interpolación). | El más difícil: la física y las animaciones van atadas a los cuadros, hay que encontrarlo por juego. Puede quedar fuera de la v0.3.0 si no sale limpio en los tres. | Sin empezar · riesgo alto |
 
-## Después — v0.4.0 (60 FPS y online)
+## Después — v0.4.0 (online, estadísticas y mando)
 
-- [ ] 60 FPS reales (lógica desbloqueada). Difícil: la física va atada a los cuadros.
 - [ ] Versus online con rollback por IP usando `lib/recomp-net` de psxrecomp (como
       Killer Instinct), una vez probado el versus local de la v0.3.0.
+- [ ] Estadísticas por juego (misiones completadas, precisión, tiempo) leídas de la
+      memoria del juego.
 
 ## Más adelante
 
@@ -99,14 +105,7 @@ de que funcione.
 **Mouse y teclado**
 - [ ] Curva de aceleración opcional para trackpad.
 
-**Comodidad y contenido**
-- [ ] Estadísticas por juego (misiones completadas, precisión, tiempo) leídas de la
-      memoria del juego.
-
 **Gráficos y audio**
-- [ ] PGXP completo: build variante `-DPSX_PGXP_VARIANT=ON` (duplica el tiempo de
-      compilación). Probarlo en SF1 antes de decidir.
-- [ ] Filtro CRT mejorado (curva, máscara de fósforo), como Killer Instinct.
 - [ ] Revisar `texture_lod`, `anisotropic_filtering` y `dithering` del runtime.
 - [ ] Música en mejor calidad, si los archivos del disco lo permiten: investigar.
 - [ ] `CD Speed` (acelerador de cargas más agresivo): evaluar.
