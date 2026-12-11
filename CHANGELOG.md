@@ -6,6 +6,8 @@ Each version has its own `## vX.Y.Z` section, used as the Release notes when the
 
 ## Sin publicar
 
+## v0.2.0 — 2026-12-10
+
 ### Añadido
 - **Botones del mouse reasignables** (Configurar → Mouse): cada botón (izquierdo, derecho, central y los dos laterales) puede apretar cualquier botón de PS1, o nada. El que tenga L1 es el que apunta. El dibujo de Controles muestra lo que elegiste.
 - **Saltar videos** (Configurar → Comodidad): casilla opcional, apagada por defecto, que salta las intros y escenas en video apenas empiezan.

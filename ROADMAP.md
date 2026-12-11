@@ -3,16 +3,17 @@
 Revisado el 2026-12-10. La arquitectura está en `docs/ARQUITECTURA.md` y lo que ya funciona en
 el README. Formato **Ahora / Después / Más adelante**. Lo hecho queda al final como registro.
 
-Estado: **v0.1.1** (2026-12-10) en
+Estado: **v0.2.0** (2026-12-10) en
 [MatiasSeb/Syphon-Filtered-Recomp](https://github.com/MatiasSeb/Syphon-Filtered-Recomp/releases):
-importar partidas de otros emuladores y herramientas de compilación fijadas. Releases
+botones del mouse reasignables, saltar videos, guardados rápidos en el launcher, launcher en
+inglés y aviso de versión nueva. Releases
 automáticos (GitHub Actions) con notas desde `CHANGELOG.md`, igual que Killer Instinct. Las
 pruebas en vivo de SF2 y SF3 (cambio de disco, partidas, ~25 niveles, HUD ancho) ya están
-hechas. Lo que sigue: cerrar los pendientes de abajo y empezar la v0.2.0.
+hechas. Lo que sigue: cerrar los pendientes de abajo.
 
 ---
 
-## Ahora — Pendientes después de la v0.1.1
+## Ahora — Pendientes después de la v0.2.0
 
 **Probar jugando** (lo que nunca se ha visto funcionar)
 
@@ -43,19 +44,19 @@ hechas. Lo que sigue: cerrar los pendientes de abajo y empezar la v0.2.0.
 - La primera instalación compila en el PC del jugador: un PC con poco espacio o antivirus
   agresivo puede fallar; el `install.log` y la plantilla de issues ayudan a diagnosticarlo.
 
-## Después — v0.2.0 (mouse, comodidad e inglés)
+## Hecho — v0.2.0 (mouse, comodidad e inglés)
 
 Elegido el 2026-12-10: alto valor para quien juega con mouse y teclado, esfuerzo medio y
-sin tocar lo difícil (60 FPS, online). **Implementada el 2026-12-10**, anotada en
-`CHANGELOG.md` (Sin publicar). Falta la prueba del usuario dentro del juego antes del tag.
+sin tocar lo difícil (60 FPS, online). **Publicada el 2026-12-10** después de probarla
+dentro del juego (botones del mouse, saltar videos, F7 → Partidas e inglés).
 
 | # | Qué | Estado |
 |---|---|---|
-| 1 | **Botones del mouse reasignables** (Configurar → Mouse): `[controller.mouse_buttons]` en psxrecomp (cambio aprobado, en `patches/psxrecomp`), apunta el botón que tenga L1. Las sensibilidades horizontal/vertical ya existían. | Hecho · falta probar en juego |
-| 2 | **Saltar videos**: casilla opcional en Comodidad, apagada por defecto (`[video] auto_skip_fmv` del runtime). Saltar **diálogos** queda para después: no hay soporte en el runtime. | Hecho · falta probar en juego |
-| 3 | **Guardados rápidos**: el runtime ya traía 12 ranuras con miniatura (F7). El launcher las muestra en Partidas y permite borrarlas. | Hecho · falta ver con ranuras reales |
-| 4 | **Launcher en inglés**: sigue a Windows, se cambia arriba a la derecha. `tools/check_i18n.py` revisa que no quede texto sin traducir. | Hecho |
-| 5 | **Aviso de versión nueva** (GitHub API, anónimo, se puede apagar). | Hecho · se ve cuando exista un release más nuevo |
+| 1 | **Botones del mouse reasignables** (Configurar → Mouse): `[controller.mouse_buttons]` en psxrecomp (cambio aprobado, en `patches/psxrecomp`), apunta el botón que tenga L1. Las sensibilidades horizontal/vertical ya existían. | **Hecho** |
+| 2 | **Saltar videos**: casilla opcional en Comodidad, apagada por defecto (`[video] auto_skip_fmv` del runtime). Saltar **diálogos** queda para después: no hay soporte en el runtime. | **Hecho** |
+| 3 | **Guardados rápidos**: el runtime ya traía 12 ranuras con miniatura (F7). El launcher las muestra en Partidas y permite borrarlas. | **Hecho** |
+| 4 | **Launcher en inglés**: sigue a Windows, se cambia arriba a la derecha. `tools/check_i18n.py` revisa que no quede texto sin traducir. | **Hecho** |
+| 5 | **Aviso de versión nueva** (GitHub API, anónimo, se puede apagar). | **Hecho** · se verá con el próximo release |
 
 Tests nuevos en CI (6 en total): `memcard_io`, `savestates`, `update_check`,
 `mouse_pad_adapter` (runtime con el parche), `i18n_keys` y `mouse_aim`.
