@@ -57,6 +57,11 @@ psxrecomp_add_game_runtime(psx-runtime
 # Game-owned trusted mod plugins (selected by mods/preloaded packages).
 target_sources(psx-runtime PRIVATE
     "${CMAKE_CURRENT_SOURCE_DIR}/plugins/sf1_widescreen.c")
+# La variante PGXP (-DPSX_PGXP_VARIANT=ON) necesita los mismos plugins.
+if(TARGET psx-runtime-pgxp)
+    target_sources(psx-runtime-pgxp PRIVATE
+    "${CMAKE_CURRENT_SOURCE_DIR}/plugins/sf1_widescreen.c")
+endif()
 
 # Stage runtime configs next to the exe for direct build/ launches. Only copy
 # files that exist — never fail POST_BUILD when game_options.toml is absent.

@@ -10,8 +10,7 @@ de reportes. Antes, en la v0.2.0: botones del mouse reasignables, saltar videos,
 rápidos en el launcher, launcher en inglés y aviso de versión nueva. Releases
 automáticos (GitHub Actions) con notas desde `CHANGELOG.md`, igual que Killer Instinct. Las
 pruebas en vivo de SF2 y SF3 (cambio de disco, partidas, ~25 niveles, HUD ancho) ya están
-hechas. Lo que sigue: la v0.3.0 (versus local, exportar partidas, selector de
-misión, texturas HD, PGXP, filtro CRT y 60 FPS reales) y después la v0.4.0 (versus online,
+hechas. Lo que sigue: la v0.3.0 (versus local, exportar partidas, texturas HD, PGXP, filtro CRT y 60 FPS reales) y después la v0.4.0 (versus online,
 estadísticas y launcher con mando).
 
 ---
@@ -86,7 +85,7 @@ de que funcione.
 | 1 | **Versus local** en SF2 y SF3 con dos mandos, o teclado + mando. | Confirmar que el modo corre bien y que el launcher asigna el jugador 2. | Publicado en v0.2.1 (opción Jugadores en Controles); falta probarlo con dos mandos |
 | 2 | ~~Teclas directas de armas (1–9)~~ | Descartada el 2026-12-11: la rueda del mouse ya cambia de arma. | Descartada |
 | 3 | **Exportar partidas** (una o la tarjeta entera) para llevarlas a otro emulador o consola. | Formatos: `.mcr`/`.mcd` (tarjeta cruda: DuckStation, ePSXe, PCSX, RetroArch `.srm`), `.gme` (DexDrive), `.vgs`, y `.mcs` para una sola partida. `.psv` (PS3) lleva firma: no se hace. | **Hecho** (v0.2.1) |
-| 4 | **Selector de misión** con los códigos de trucos originales de cada juego, para volver a niveles ya jugados. | | Sin empezar |
+| 4 | ~~Selector de misión~~ | Descartada el 2026-12-11: el juego ya trae selector de misión al terminarlo. | Descartada |
 | 5 | **Texturas en alta resolución** (packs de reemplazo). | El runtime ya trae el lector de packs (`hd_texture_pack`, formato `Hashes.ini` + PNG) y su test, pero **no está conectado al render**: hay que tocarlo en psxrecomp (preguntar antes). Paso 1 hecho y publicado en v0.2.1 (en `patches/psxrecomp`): volcado de texturas a PNG con las claves del lector, opción en Gráficos, probado en SF1. Paso 2: dibujar los packs en OpenGL (el shader lee la VRAM directo; cambio grande). | En curso · riesgo alto |
 | 6 | **PGXP completo** (geometría sin temblor, más precisa que `geometry_correction`). | Build variante `-DPSX_PGXP_VARIANT=ON`: duplica el tiempo de compilación en la PC del jugador. Probado en SF1 el 2026-12-11: compila (`Syphon_Filter_Recompiled_pgxp.exe`, +5 MB) pero no arranca, porque los plugins del juego (pantalla ancha) solo existen para el exe normal. Además PSXRecomp lo marca experimental (`docs/ENHANCEMENTS.md` G1.10: falta su prueba A/B antes de ofrecerlo). Hay que hacer que la variante cargue los plugins, en psxrecomp. | Bloqueado |
 | 7 | **Filtro CRT mejorado** (curva de pantalla, máscara de fósforo), como Killer Instinct. | Hoy hay `crt_filter` raw/crt/composite/trinitron y scanlines. Hecho el 2026-12-11 en `patches/psxrecomp`: `crt_curvature` y `crt_mask` en el shader de presentación de OpenGL, con barras en Gráficos; probado en SF1. Solo OpenGL; con interpolación de cuadros no hay curvatura. | **Hecho** (sin publicar) |
