@@ -271,12 +271,6 @@ const struct { const char* es; const char* en; } kTable[] = {
     {"Arma", "Weapon"},
 
     // Comodidad
-    {"Cargas y rebobinar", "Loading and rewind"},
-    {"Carga rápida", "Fast loading"},
-    {"Acelera las pantallas de carga. Es la forma segura: el juego no nota la diferencia, solo esperas menos.",
-     "Speeds up loading screens. It is the safe way: the game cannot tell, you just wait less."},
-    {"Velocidad de carga", "Loading speed"},
-    {"Cuántas veces más rápido cargan los niveles.", "How many times faster levels load."},
     {"Rebobinar", "Rewind"},
     {"Guarda los últimos segundos para volver atrás con F8 si te matan. Usa algo más de memoria.",
      "Keeps the last few seconds so you can go back with F8 if you die. Uses a bit more memory."},

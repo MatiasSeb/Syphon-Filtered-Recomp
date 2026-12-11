@@ -80,8 +80,6 @@ struct ControlSettings {
 // Comodidad: carga rápida (mod psx.enhancement.fast-loading del runtime, el seguro:
 // acelera las cargas sin cambiar lo que ve el juego) y rebobinar ([video] rewind).
 struct ComfortSettings {
-    bool fast_loading = false;
-    int fast_loading_mult = 4;     // 2..16
     bool rewind = false;
     bool skip_fmv = false;         // [video] auto_skip_fmv: saltar los videos (opcional)
 };

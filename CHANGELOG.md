@@ -6,8 +6,14 @@ Each version has its own `## vX.Y.Z` section, used as the Release notes when the
 
 ## Sin publicar
 
+### Quitado
+- **Carga rápida**: aceleraba el juego en plena partida (Syphon Filter lee el disco mientras juegas), lo que daba tirones y cortes de audio. El launcher la apaga sola al jugar.
+
 ### Añadido
 - **Filtro CRT mejorado** (Configurar → Gráficos → Estilo de TV): curvatura de pantalla y máscara de fósforo, cada una de 0 a 1. El preset Fiel las enciende suaves. Los juegos instalados antes necesitan reinstalarse para tenerlo.
+
+### Removed (English)
+- **Fast loading**: it sped the game up mid-play (Syphon Filter reads the disc while you play), causing stutter and audio dropouts. The launcher turns it off when you play.
 
 ### Added (English)
 - **Better CRT filter** (Configure → Graphics → TV style): screen curvature and phosphor mask, 0 to 1 each. The Faithful preset turns them on lightly. Games installed earlier need a reinstall.

@@ -352,13 +352,6 @@ GameSettings load_game_settings(const GameEntry& g) {
 
     s.comfort.rewind = tl::get_bool(st, "video", "rewind", false);
     s.comfort.skip_fmv = tl::get_bool(st, "video", "auto_skip_fmv", false);
-    {
-        std::vector<std::pair<std::string, std::string>> vals;
-        if (read_mod_feature(build / "mods" / "state.toml", kFastLoadingPkg, s.comfort.fast_loading, vals))
-            for (const auto& kv : vals)
-                if (kv.first == "multiplier")
-                    try { s.comfort.fast_loading_mult = std::clamp(std::stoi(kv.second), 2, 16); } catch (...) {}
-    }
 
     {
         const std::string p1 = tl::get_str(st, "controller", "p1_device", "keyboard");
@@ -485,8 +478,9 @@ bool save_comfort(const GameEntry& g, const ComfortSettings& c, std::string& err
     return for_each_build_file(g, "mods/state.toml", error, [&](const fs::path& f) {
         std::error_code ec;
         fs::create_directories(f.parent_path(), ec);
-        return write_mod_feature(f, kFastLoadingPkg, "fast-loading", c.fast_loading,
-                                 {{"multiplier", std::to_string(c.fast_loading_mult)}});
+        // Carga rápida siempre apagada: Syphon Filter lee el disco jugando y el mod lo
+        // aceleraba en plena partida (tirones y audio cortado).
+        return write_mod_feature(f, kFastLoadingPkg, "fast-loading", false, {{"multiplier", "4"}});
     });
 }
 

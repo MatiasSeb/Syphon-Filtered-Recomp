@@ -515,6 +515,7 @@ int main(int, char**) {
         // fábrica, se le ponen los controles del launcher (o los del perfil compartido).
         ensure_launcher_controls(g, collection.share[kShareControls] ? shared_source(collection, g) : nullptr);
         save_players(g, load_game_settings(g).controls.players, err);
+        save_comfort(g, load_game_settings(g).comfort, err);   // apaga la carga rápida en instalaciones viejas
         prepare_play(g);   // disco y memory cards del jugador en el settings.toml del juego
         HANDLE proc = launch_game(g, collection.texture_dump, err);
         if (!proc) { message = err; return; }
@@ -1542,14 +1543,8 @@ int main(int, char**) {
                         }
                     }
                 }
-                ImGui::TextColored(theme::kTextMeta, T("Cargas y rebobinar"));
-                bool ch = set_check(T("Carga rápida"), T("Acelera las pantallas de carga. Es la forma segura: "
-                                    "el juego no nota la diferencia, solo esperas menos."), &cf.fast_loading);
-                ImGui::BeginDisabled(!cf.fast_loading);
-                ch |= set_slider_int(T("Velocidad de carga"), T("Cuántas veces más rápido cargan los niveles."),
-                                     &cf.fast_loading_mult, 2, 16, "x%d");
-                ImGui::EndDisabled();
-                ch |= set_check(T("Rebobinar"), T("Guarda los últimos segundos para volver atrás con F8 si "
+                ImGui::TextColored(theme::kTextMeta, T("Rebobinar"));
+                bool ch = set_check(T("Rebobinar"), T("Guarda los últimos segundos para volver atrás con F8 si "
                                 "te matan. Usa algo más de memoria."), &cf.rewind);
                 ImGui::Spacing();
                 ImGui::TextColored(theme::kTextMeta, T("Videos"));
