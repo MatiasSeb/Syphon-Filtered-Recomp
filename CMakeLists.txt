@@ -36,6 +36,14 @@ if(SFC_BUILD_TESTS)
     target_include_directories(test_savestates PRIVATE launcher/src)
     add_test(NAME savestates COMMAND test_savestates)
 
+    # Versus local: opción Jugadores <-> [controller] p1_device/p2_device de settings.toml.
+    add_executable(test_players tests/test_players.cpp launcher/src/game_settings.cpp
+                   launcher/src/memcard_io.cpp launcher/src/toml_lite.cpp launcher/src/i18n.cpp
+                   launcher/src/collection.cpp launcher/src/disc_probe.cpp)
+    target_include_directories(test_players PRIVATE launcher/src)
+    target_compile_features(test_players PRIVATE cxx_std_20)   # como el launcher (u8string)
+    add_test(NAME players COMMAND test_players)
+
     # Aviso de versión nueva: comparar versiones y leer la respuesta de GitHub (sin red).
     add_executable(test_update_check tests/test_update_check.cpp launcher/src/update_check.cpp)
     target_include_directories(test_update_check PRIVATE launcher/src)

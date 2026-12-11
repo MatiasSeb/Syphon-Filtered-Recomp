@@ -70,6 +70,9 @@ extern const int kPadButtonCount;
 struct ControlSettings {
     std::vector<std::string> keyboard;   // nombre de tecla SDL por botón ("None" = sin asignar)
     std::vector<std::string> gamepad;    // fuente SDL por botón ("a", "dpup", "lefttrigger"...)
+    // Quién juega ([controller] p1_device/p2_device en settings.toml). El teclado y el
+    // mouse siempre mandan en el jugador 1, aunque tenga un mando.
+    int players = 0;   // 0 un jugador (mando + teclado), 1 versus teclado vs mando, 2 versus dos mandos
 };
 
 // Comodidad: carga rápida (mod psx.enhancement.fast-loading del runtime, el seguro:
@@ -112,6 +115,9 @@ bool save_widescreen(const GameEntry& g, const WidescreenSettings& w, std::strin
 bool save_mouse(const GameEntry& g, const MouseSettings& m, std::string& error);
 bool save_controls(const GameEntry& g, const ControlSettings& c, std::string& error);
 bool save_comfort(const GameEntry& g, const ComfortSettings& c, std::string& error);
+// Solo los dispositivos de los jugadores (también lo hace save_controls). Se llama al jugar
+// para que las instalaciones anteriores, con p1_device = "keyboard", usen el mando.
+bool save_players(const GameEntry& g, int players, std::string& error);
 // Atajos del runtime (config.ini [KeyMap] junto al juego) sin choques con los controles
 // por defecto: Tab (Select) y F (Disparar) los usa el runtime para turbo y el medidor.
 // Solo escribe las claves que falten.

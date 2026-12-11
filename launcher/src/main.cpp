@@ -504,6 +504,7 @@ int main(int, char**) {
         // Instalaciones anteriores a este arreglo: si el juego tiene el keybinds.ini de
         // fábrica, se le ponen los controles del launcher (o los del perfil compartido).
         ensure_launcher_controls(g, collection.share[kShareControls] ? shared_source(collection, g) : nullptr);
+        save_players(g, load_game_settings(g).controls.players, err);
         prepare_play(g);   // disco y memory cards del jugador en el settings.toml del juego
         HANDLE proc = launch_game(g, err);
         if (!proc) { message = err; return; }
@@ -1381,6 +1382,19 @@ int main(int, char**) {
                         }
                     }
                 }
+                {
+                    static const char* kPlayers[3];
+                    kPlayers[0] = T("Un jugador");
+                    kPlayers[1] = T("Versus: teclado y mouse contra mando");
+                    kPlayers[2] = T("Versus: dos mandos");
+                    if (set_combo(T("Jugadores"), T("Versus local de 2 jugadores (SF2 y SF3). El mando del "
+                                  "jugador 2 usa los botones de la columna Mando. El teclado y el mouse "
+                                  "siempre son del jugador 1."), &c.players, kPlayers, 3)) {
+                        std::string err;
+                        saved(save_shared(kShareControls, [&](const GameEntry& t_, std::string& e_) { return save_controls(t_, c, e_); }, err), err);
+                    }
+                }
+                ImGui::Spacing();
                 ImGui::PushStyleColor(ImGuiCol_Text, ImGui::GetStyleColorVec4(ImGuiCol_TextDisabled));
                 ImGui::TextWrapped(T("Así se juega con teclado y mouse. Clic en una tecla del esquema (o en "
                                    "la tabla) y aprieta la tecla nueva. Esc cancela; Retroceso la deja libre."));

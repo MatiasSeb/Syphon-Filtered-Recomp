@@ -80,7 +80,7 @@ de que funcione.
 
 | # | Qué | Notas | Estado |
 |---|---|---|---|
-| 1 | **Versus local** en SF2 y SF3 con dos mandos, o teclado + mando. | Confirmar que el modo corre bien y que el launcher asigna el jugador 2. | Sin empezar |
+| 1 | **Versus local** en SF2 y SF3 con dos mandos, o teclado + mando. | Confirmar que el modo corre bien y que el launcher asigna el jugador 2. | En pruebas: opción Jugadores en Controles (sin tocar el runtime); falta probarlo con dos mandos |
 | 2 | **Teclas directas de armas (1–9)** además de la rueda, configurables en Configurar → Mouse/Controles junto a la rueda. | Probablemente otro cambio al runtime (`patches/psxrecomp`): preguntar antes. | Sin empezar |
 | 3 | **Exportar partidas** (una o la tarjeta entera) para llevarlas a otro emulador o consola. | Formatos: `.mcr`/`.mcd` (tarjeta cruda: DuckStation, ePSXe, PCSX, RetroArch `.srm`), `.gme` (DexDrive), `.vgs`, y `.mcs` para una sola partida. `.psv` (PS3) lleva firma: solo si sale fácil. | Sin empezar |
 | 4 | **Selector de misión** con los códigos de trucos originales de cada juego, para volver a niveles ya jugados. | | Sin empezar |

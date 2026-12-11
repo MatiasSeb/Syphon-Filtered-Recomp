@@ -358,6 +358,12 @@ GameSettings load_game_settings(const GameEntry& g) {
                     try { s.comfort.fast_loading_mult = std::clamp(std::stoi(kv.second), 2, 16); } catch (...) {}
     }
 
+    {
+        const std::string p1 = tl::get_str(st, "controller", "p1_device", "keyboard");
+        const std::string p2 = tl::get_str(st, "controller", "p2_device", "none");
+        s.controls.players = p2 == "none" ? 0 : p1 == "keyboard" ? 1 : 2;
+    }
+
     const tl::Toml kb = tl::read_toml(build / "keybinds.ini");
     const tl::Toml pad = tl::read_toml(build / "input.ini");
     for (int i = 0; i < kPadButtonCount; ++i) {
@@ -447,8 +453,23 @@ bool save_controls(const GameEntry& g, const ControlSettings& c, std::string& er
             return tl::set_keys(f, "player1", kb);
         }))
         return false;
+    if (!save_players(g, c.players, error)) return false;
     return for_each_build_file(g, "input.ini", error,
                                [&](const fs::path& f) { return tl::set_keys(f, "mapping", pad); });
+}
+
+bool save_players(const GameEntry& g, int players, std::string& error) {
+    // "gamepad" = el primer mando libre (el runtime no le da el mismo a los dos). Digital
+    // como el teclado: el stick izquierdo hace de cruceta, igual que en un mando de PS1.
+    const std::string pad = tl::quote("gamepad"), dig = tl::quote("digital");
+    const std::vector<std::pair<std::string, std::string>> kv = {
+        {"p1_device", players == 1 ? tl::quote("keyboard") : pad},
+        {"p1_mode", dig},
+        {"p2_device", players == 0 ? tl::quote("none") : pad},
+        {"p2_mode", dig},
+    };
+    return for_each_build_file(g, "settings.toml", error,
+                               [&](const fs::path& f) { return tl::set_keys(f, "controller", kv); });
 }
 
 bool save_comfort(const GameEntry& g, const ComfortSettings& c, std::string& error) {
