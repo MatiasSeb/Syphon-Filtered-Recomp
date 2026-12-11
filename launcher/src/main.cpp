@@ -89,16 +89,21 @@ std::string play_time_text(long long secs) {
 fs::path texture_dump_dir(const GameEntry& g) { return g.build_dir / "texture-dump"; }
 
 HANDLE launch_game(const GameEntry& g, bool texture_dump, std::string& error) {
-    std::wstring cmd = L"\"" + g.exe.wstring() + L"\" --no-launcher";
+    // Con PGXP se usa el exe compilado con los ganchos de PGXP, si la instalación lo trae.
+    fs::path exe = g.exe;
+    const fs::path pgxp_exe = g.exe.parent_path() / (g.exe.stem().wstring() + L"_pgxp.exe");
+    std::error_code ec;
+    if (load_game_settings(g).video.pgxp && fs::exists(pgxp_exe, ec)) exe = pgxp_exe;
+    std::wstring cmd = L"\"" + exe.wstring() + L"\" --no-launcher";
     // El runtime lee PSXRECOMP_HD_TEXTURE_DUMP al arrancar; el hijo hereda el entorno.
     SetEnvironmentVariableW(L"PSXRECOMP_HD_TEXTURE_DUMP",
                             texture_dump ? texture_dump_dir(g).wstring().c_str() : nullptr);
     STARTUPINFOW si{};
     si.cb = sizeof si;
     PROCESS_INFORMATION pi{};
-    if (!CreateProcessW(g.exe.wstring().c_str(), cmd.data(), nullptr, nullptr, FALSE,
+    if (!CreateProcessW(exe.wstring().c_str(), cmd.data(), nullptr, nullptr, FALSE,
                         0, nullptr, g.build_dir.wstring().c_str(), &si, &pi)) {
-        error = T("No se pudo iniciar ") + path_to_utf8(g.exe.filename()) +
+        error = T("No se pudo iniciar ") + path_to_utf8(exe.filename()) +
                 T(" (error ") + std::to_string(GetLastError()) + ")";
         return nullptr;
     }
@@ -1324,6 +1329,8 @@ int main(int, char**) {
                                 "de la PS1."), &v.geometry_correction);
                 ch |= set_check(T("Texturas con perspectiva"), T("Las texturas dejan de deformarse al "
                                 "acercarse a la cámara."), &v.perspective_texturing);
+                ch |= set_check(T("PGXP (experimental)"), T("Más precisión en los polígonos y texturas 3D. "
+                                "Se nota con supersampling 2x o más. Si ves algo raro, apágalo."), &v.pgxp);
                 group_heading(T("Avanzado"));
                 const char* const kRen[] = {"Software", "OpenGL", "Vulkan"};
                 ch |= set_combo(T("Renderizador"), T("OpenGL es el probado con los tres juegos."),

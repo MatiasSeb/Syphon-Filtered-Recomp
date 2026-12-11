@@ -10,12 +10,14 @@ Each version has its own `## vX.Y.Z` section, used as the Release notes when the
 - **Carga rápida**: aceleraba el juego en plena partida (Syphon Filter lee el disco mientras juegas), lo que daba tirones y cortes de audio. El launcher la apaga sola al jugar.
 
 ### Añadido
+- **PGXP (experimental)** en Configurar → Gráficos → Precisión 3D: polígonos y texturas 3D más precisos. Se nota con supersampling 2x o más. La instalación compila una versión extra del juego para esto (~1 minuto más).
 - **Filtro CRT mejorado** (Configurar → Gráficos → Estilo de TV): curvatura de pantalla y máscara de fósforo, cada una de 0 a 1. El preset Fiel las enciende suaves. Los juegos instalados antes necesitan reinstalarse para tenerlo.
 
 ### Removed (English)
 - **Fast loading**: it sped the game up mid-play (Syphon Filter reads the disc while you play), causing stutter and audio dropouts. The launcher turns it off when you play.
 
 ### Added (English)
+- **PGXP (experimental)** in Configure → Graphics → 3D precision: more precise 3D polygons and textures. Visible with 2x supersampling or more. Installing builds an extra version of the game for it (~1 more minute).
 - **Better CRT filter** (Configure → Graphics → TV style): screen curvature and phosphor mask, 0 to 1 each. The Faithful preset turns them on lightly. Games installed earlier need a reinstall.
 
 ## v0.2.1 — 2026-12-11

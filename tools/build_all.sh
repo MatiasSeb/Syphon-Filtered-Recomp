@@ -71,8 +71,12 @@ for g in sf1 sf2 sf3; do
   log="$ROOT/games/$g/build_all.log"
   if run_clean "$TC/python/python.exe" psxrecomp/psxrecomp_cli.py rebuild \
        --project-root "$ROOT/games/$g" --config "$ROOT/games/$g/game.toml" \
-       --build-dir "$build" --target psx-runtime --exe-basename "$exe" --disc "$cue" --no-pgo \
-       > "$log" 2>&1; then
+       --build-dir "$build" --target psx-runtime --exe-basename "$exe" --disc "$cue" --no-pgo --cmake-extra=-DPSX_PGXP_VARIANT=ON \
+       > "$log" 2>&1 &&
+     run_clean "$TC/python/python.exe" psxrecomp/psxrecomp_cli.py rebuild \
+       --project-root "$ROOT/games/$g" --config "$ROOT/games/$g/game.toml" \
+       --build-dir "$build" --target psx-runtime-pgxp --exe-basename "$exe" --disc "$cue" --no-pgo --cmake-extra=-DPSX_PGXP_VARIANT=ON \
+       >> "$log" 2>&1; then
     echo "   listo ($(date +%T))"
   else
     echo "   FALLÓ: mira $log"; tail -5 "$log"; fail=1

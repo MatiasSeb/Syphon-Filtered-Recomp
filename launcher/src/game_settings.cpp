@@ -196,6 +196,7 @@ bool write_mod_feature(const fs::path& file, const std::string& pkg, const std::
 }
 
 const char* const kFastLoadingPkg = "psx.enhancement.fast-loading";
+const char* const kPgxpPkg = "psx.enhancement.pgxp";
 
 bool write_widescreen_state(const fs::path& file, const std::string& pkg,
                             const WidescreenSettings& ws) {
@@ -322,6 +323,10 @@ GameSettings load_game_settings(const GameEntry& g) {
     v.scanline_strength = tl::get_float(st, "video", "scanline_strength", v.scanline_strength);
     v.crt_curvature = tl::get_float(st, "video", "crt_curvature", v.crt_curvature);
     v.crt_mask = tl::get_float(st, "video", "crt_mask", v.crt_mask);
+    {
+        std::vector<std::pair<std::string, std::string>> vals;
+        read_mod_feature(build / "mods" / "state.toml", kPgxpPkg, v.pgxp, vals);
+    }
     v.frame_interpolation = tl::get_bool(st, "video", "frame_interpolation", false);
     s.audio.volume = tl::get_int(st, "audio", "volume", 100);
     s.audio.spu_hq = tl::get_bool(st, "audio", "spu_hq", false);
@@ -390,8 +395,14 @@ bool save_video(const GameEntry& g, const VideoSettings& v, std::string& error) 
         {"crt_mask", f2(v.crt_mask)},
         {"frame_interpolation", b(v.frame_interpolation)},
     };
-    return for_each_build_file(g, "settings.toml", error,
-                               [&](const fs::path& f) { return tl::set_keys(f, "video", kv); });
+    if (!for_each_build_file(g, "settings.toml", error,
+                             [&](const fs::path& f) { return tl::set_keys(f, "video", kv); }))
+        return false;
+    return for_each_build_file(g, "mods/state.toml", error, [&](const fs::path& f) {
+        std::error_code ec;
+        fs::create_directories(f.parent_path(), ec);
+        return write_mod_feature(f, kPgxpPkg, "pgxp", v.pgxp, {{"cpu_mode", "false"}});
+    });
 }
 
 bool save_audio(const GameEntry& g, const AudioSettings& a, std::string& error) {

@@ -463,9 +463,18 @@ void Installer::run(Collection c, int gi) {
                          L" --config " + q(g.project / "game.toml") +
                          L" --build-dir " + q(g.project / "build-release") +
                          L" --target psx-runtime --exe-basename " + q(exe_base) + L" --disc " +
-                         q(discs[0]) + L" --no-pgo --json-progress",
+                         q(discs[0]) + L" --no-pgo --cmake-extra=-DPSX_PGXP_VARIANT=ON --json-progress",
                      c.root.wstring(), kBuild);
     if (rc != 0 || cancel_) return fail(T("Falló la compilación (código ") + std::to_string(rc) + T("). Revisa el log."));
+    // Versión con PGXP (opción de Gráficos). Si falla, el juego igual queda jugable sin ella.
+    set_phase(kBuild, 0.9f, T("Compilando la versión con PGXP..."));
+    run_process(q(fs::path(python_)) + L" " + q(cli) + L" rebuild --project-root " + q(g.project) +
+                    L" --config " + q(g.project / "game.toml") +
+                    L" --build-dir " + q(g.project / "build-release") +
+                    L" --target psx-runtime-pgxp --exe-basename " + q(exe_base) + L" --disc " +
+                    q(discs[0]) + L" --no-pgo --cmake-extra=-DPSX_PGXP_VARIANT=ON --json-progress",
+                c.root.wstring(), kBuild);
+    if (cancel_) return fail(T("Instalación cancelada."));
 
     refresh_game(c, g);
     if (!g.installed()) return fail(T("La compilación terminó pero no encontré el ejecutable."));
