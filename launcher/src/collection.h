@@ -47,6 +47,7 @@ struct Collection {
     std::vector<GameEntry> games;
     std::string lang = "auto";         // idioma del launcher: auto (Windows), es, en
     bool check_updates = true;         // avisar si hay una versión nueva en GitHub
+    bool texture_dump = false;         // guardar las texturas del juego como PNG (para packs HD)
     bool close_on_play = false;        // cerrar el launcher al abrir un juego (si no, se oculta)
     std::string discs_dir;             // última carpeta de discos elegida
     bool share[kShareCount] = {true, true, true, true, true};   // sección igual en los 3 juegos

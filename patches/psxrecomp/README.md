@@ -16,6 +16,7 @@ compilar cualquier juego).
 | `runtime/tests/test_mouse_camera.c` | Tests del modo simple |
 | `runtime/src/mouse_pad_adapter.c`, `runtime/src/main.cpp`, `recompiler/src/config_loader.*` | Rueda del mouse → pulsos de botón de PS1 (`[controller.mouse_wheel]`: modificador mantenido + botón por paso). Apagado si el `game.toml` no lo activa |
 | `runtime/src/mouse_pad_adapter.c`, `runtime/include/mouse_pad_adapter.h`, `runtime/src/main.cpp`, `recompiler/src/config_loader.*`, `runtime/tests/test_mouse_pad_adapter.c` | Botones del mouse reasignables (`[controller.mouse_buttons]`: left/right/middle/x1/x2 = botón de PS1 o "none"). Por defecto el esquema de Syphon (cuadrado, L1, select, círculo, triángulo). Apunta el botón que tenga L1 |
+| `runtime/src/hd_texture_dump.cpp`, `runtime/include/hd_texture_dump.h`, `runtime/src/hd_texture_pack.cpp`, `runtime/include/hd_texture_pack.h`, `runtime/src/gpu.c`, `runtime/src/gpu_render.c`, `runtime/src/png_write.h`, `runtime/runtime.cmake` | Volcado de texturas para hacer packs HD: con `PSXRECOMP_HD_TEXTURE_DUMP=<carpeta>` cada textura dibujada se guarda una vez como `<hash>-<paleta>.png` (las claves que lee `hd_texture_pack`). Apagado sin la variable. Todavía no dibuja los packs |
 
 Son fixes genéricos: la idea es ofrecerlos upstream (docs/ARQUITECTURA.md, decisión 7) y borrar
 el parche cuando el fork los tenga.
@@ -23,5 +24,9 @@ el parche cuando el fork los tenga.
 Regenerar el parche después de tocar el submódulo:
 
 ```bash
+git -C psxrecomp add -N runtime/include/hd_texture_dump.h runtime/src/hd_texture_dump.cpp
 git -C psxrecomp diff --binary > patches/psxrecomp/0001-syphon-filter-recomped.patch
+git -C psxrecomp reset -q runtime/include/hd_texture_dump.h runtime/src/hd_texture_dump.cpp
 ```
+
+(`add -N` hace que el diff incluya los archivos nuevos del parche.)

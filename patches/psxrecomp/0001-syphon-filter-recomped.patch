@@ -105,6 +105,71 @@ index bdb0b142f..2d8a06840 100644
  
  };
  
+diff --git a/runtime/include/hd_texture_dump.h b/runtime/include/hd_texture_dump.h
+new file mode 100644
+index 000000000..d43576912
+--- /dev/null
++++ b/runtime/include/hd_texture_dump.h
+@@ -0,0 +1,27 @@
++#ifndef PSXRECOMP_HD_TEXTURE_DUMP_H
++#define PSXRECOMP_HD_TEXTURE_DUMP_H
++
++#include <stdint.h>
++
++#ifdef __cplusplus
++extern "C" {
++#endif
++
++/* Texture dump for making HD packs. PSXRECOMP_HD_TEXTURE_DUMP=<dir> turns it
++ * on: every texture the game draws is written once as <dir>/<texture
++ * hash>-<palette hash>.png, the same keys hd_texture_pack loads, so an artist
++ * can upscale the files and drop them into a *-texture-replacements folder.
++ * Off (the default) every call returns at once. */
++void hd_texture_dump_init(void);
++int  hd_texture_dump_enabled(void);
++/* A finished CPU->VRAM upload (GP0 A0), row-major halfwords. */
++void hd_texture_dump_upload(int x, int y, int w, int h, const uint16_t* words);
++/* A textured draw: PS1 texpage word, CLUT position and the UV range it used. */
++void hd_texture_dump_draw(uint16_t texpage, uint16_t clut_x, uint16_t clut_y,
++                          int u_min, int u_max, int v_min, int v_max);
++
++#ifdef __cplusplus
++}
++#endif
++
++#endif
+diff --git a/runtime/include/hd_texture_pack.h b/runtime/include/hd_texture_pack.h
+index 844ecc08e..4b159d867 100644
+--- a/runtime/include/hd_texture_pack.h
++++ b/runtime/include/hd_texture_pack.h
+@@ -77,6 +77,9 @@ int hd_texture_pack_create(const char* explicit_root,
+                            char* error,
+                            size_t error_capacity);
+ void hd_texture_pack_destroy(HdTexturePack* pack);
++/* Upload tracking with no pack on disk (texture dumping). Lookups and
++ * hd_texture_pack_match always return NONE; hd_texture_pack_find_upload works. */
++int hd_texture_pack_create_tracker(HdTexturePack** out_pack);
+ void hd_texture_pack_get_info(const HdTexturePack* pack,
+                               HdTexturePackInfo* out_info);
+ 
+@@ -143,6 +146,17 @@ int hd_texture_pack_match(HdTexturePack* pack,
+                           const HdTextureDrawQuery* query,
+                           HdTextureMatch* out_match);
+ 
++/* The one tracked upload that still contains every word the query touches,
++ * regardless of pack entries (texture dumping). FOUND fills out_match except
++ * entry; *out_x/*out_y are the VRAM word coordinates of the upload's first
++ * fragment. NONE when no upload covers it, AMBIGUOUS when several do. */
++int hd_texture_pack_find_upload(HdTexturePack* pack,
++                                const HdTextureDrawQuery* query,
++                                HdTextureMatch* out_match,
++                                uint32_t* out_texture_hash,
++                                uint16_t* out_x,
++                                uint16_t* out_y);
++
+ /* Live GP0 draw adapter: derives page_x/page_y/depth from the PS1 texpage word
+  * and applies the same deterministic residency/CLUT/UV match above. This keeps
+  * the renderer's texpage interpretation in the focused unit-test surface. */
 diff --git a/runtime/include/mouse_pad_adapter.h b/runtime/include/mouse_pad_adapter.h
 index c96ba54ae..5df2d9de8 100644
 --- a/runtime/include/mouse_pad_adapter.h
@@ -145,6 +210,19 @@ index c96ba54ae..5df2d9de8 100644
  #ifdef __cplusplus
  }
  #endif
+diff --git a/runtime/runtime.cmake b/runtime/runtime.cmake
+index 956d0cab8..ce55afc9c 100644
+--- a/runtime/runtime.cmake
++++ b/runtime/runtime.cmake
+@@ -342,6 +342,8 @@ set(PSXRECOMP_RUNTIME_SOURCES
+     ${PSXRECOMP_ROOT}/runtime/src/gpu_sw_renderer.c
+     ${PSXRECOMP_ROOT}/runtime/src/gpu_vram_dirty.c
+     ${PSXRECOMP_ROOT}/runtime/src/gpu_render.c
++    ${PSXRECOMP_ROOT}/runtime/src/hd_texture_pack.cpp
++    ${PSXRECOMP_ROOT}/runtime/src/hd_texture_dump.cpp
+     ${PSXRECOMP_ROOT}/runtime/src/gpu_gl_renderer.c
+     ${PSXRECOMP_ROOT}/runtime/src/gpu_vk_renderer.c
+     ${PSXRECOMP_ROOT}/runtime/src/dma_gpu_ll.c
 diff --git a/runtime/src/bios_hle.c b/runtime/src/bios_hle.c
 index 11a875f44..a063c83fa 100644
 --- a/runtime/src/bios_hle.c
@@ -267,6 +345,257 @@ index 18b862b06..1c6b8c7be 100644
      { "mouse_camera_stats", handle_mouse_camera_stats },
      { "savestate",         handle_savestate },
      { "savestate_status",  handle_savestate_status },
+diff --git a/runtime/src/gpu.c b/runtime/src/gpu.c
+index 0e963b232..96362ee9b 100644
+--- a/runtime/src/gpu.c
++++ b/runtime/src/gpu.c
+@@ -10,6 +10,7 @@
+  * Reference: nocash PSX specs, DuckStation src/core/gpu.cpp
+  */
+ 
++#include "hd_texture_dump.h"
+ #include "gpu.h"
+ #include "gpu_gl_renderer.h"
+ #include "mod_texture_banks.h"
+@@ -2522,6 +2523,8 @@ static void gp0_commit_cpu_to_vram(void) {
+                      ((vram_write_x + col) & 1023u)];
+     gr_vram_transfer_in(vram_write_x, vram_write_y,
+                         vram_write_w, vram_write_h, vram_write_pixels);
++    hd_texture_dump_upload(vram_write_x, vram_write_y,
++                           vram_write_w, vram_write_h, vram_write_pixels);
+     depth24_note_upload(vram_write_x, vram_write_y,
+                         vram_write_w, vram_write_h);
+     gp0_state = GP0_IDLE;
+diff --git a/runtime/src/gpu_render.c b/runtime/src/gpu_render.c
+index e3526eb86..ac8343ef1 100644
+--- a/runtime/src/gpu_render.c
++++ b/runtime/src/gpu_render.c
+@@ -153,9 +153,27 @@ void gr_draw_gouraud_triangle(int x0, int y0, uint16_t c0, int x1, int y1, uint1
+                               int x2, int y2, uint16_t c2) {
+     g_b->draw_gouraud_triangle(x0, y0, c0, x1, y1, c1, x2, y2, c2);
+ }
++/* Texture dump (hd_texture_dump.cpp sets it when on): UV range of each textured
++ * draw. A pointer keeps this file free of the dump for its standalone tests. */
++void (*gr_texture_draw_hook)(uint16_t texpage, uint16_t clut_x, uint16_t clut_y,
++                             int u_min, int u_max, int v_min, int v_max) = 0;
++static void dump_draw(uint16_t texpage, uint16_t clut_x, uint16_t clut_y,
++                                 int u_min, int u_max, int v_min, int v_max) {
++    if (gr_texture_draw_hook)
++        gr_texture_draw_hook(texpage, clut_x, clut_y, u_min, u_max, v_min, v_max);
++}
++static int min3(int a, int b, int c) { return a < b ? (a < c ? a : c) : (b < c ? b : c); }
++static int max3(int a, int b, int c) { return a > b ? (a > c ? a : c) : (b > c ? b : c); }
++static void dump_tri(int u0, int v0, int u1, int v1, int u2, int v2,
++                     uint16_t clut_x, uint16_t clut_y, uint16_t texpage) {
++    dump_draw(texpage, clut_x, clut_y, min3(u0, u1, u2), max3(u0, u1, u2),
++                         min3(v0, v1, v2), max3(v0, v1, v2));
++}
++
+ void gr_draw_textured_triangle(int x0, int y0, int u0, int v0, int x1, int y1, int u1, int v1,
+                                int x2, int y2, int u2, int v2,
+                                uint16_t clut_x, uint16_t clut_y, uint16_t texpage) {
++    dump_tri(u0, v0, u1, v1, u2, v2, clut_x, clut_y, texpage);
+     g_b->draw_textured_triangle(x0, y0, u0, v0, x1, y1, u1, v1, x2, y2, u2, v2,
+                                 clut_x, clut_y, texpage);
+ }
+@@ -164,16 +182,21 @@ void gr_draw_shaded_textured_triangle(int x0, int y0, int u0, int v0, uint32_t c
+                                       int x2, int y2, int u2, int v2, uint32_t c2,
+                                       uint16_t clut_x, uint16_t clut_y,
+                                       uint16_t texpage, int raw) {
++    dump_tri(u0, v0, u1, v1, u2, v2, clut_x, clut_y, texpage);
+     g_b->draw_shaded_textured_triangle(x0, y0, u0, v0, c0, x1, y1, u1, v1, c1,
+                                        x2, y2, u2, v2, c2, clut_x, clut_y, texpage, raw);
+ }
+ void gr_draw_flat_rect(int x, int y, int w, int h, uint16_t c) { g_b->draw_flat_rect(x, y, w, h, c); }
+ void gr_draw_textured_rect(int x, int y, int w, int h, int u, int v,
+                            uint16_t clut_x, uint16_t clut_y, uint16_t texpage) {
++    dump_draw(texpage, clut_x, clut_y, u, u + w - 1 > 255 ? 255 : u + w - 1,
++                         v, v + h - 1 > 255 ? 255 : v + h - 1);
+     g_b->draw_textured_rect(x, y, w, h, u, v, clut_x, clut_y, texpage);
+ }
+ void gr_draw_textured_rect_scaled(int x, int y, int w, int h, int u0, int v0, int u1, int v1,
+                                   uint16_t clut_x, uint16_t clut_y, uint16_t texpage) {
++    dump_draw(texpage, clut_x, clut_y, u0 < u1 ? u0 : u1, u0 < u1 ? u1 : u0,
++                         v0 < v1 ? v0 : v1, v0 < v1 ? v1 : v0);
+     g_b->draw_textured_rect_scaled(x, y, w, h, u0, v0, u1, v1, clut_x, clut_y, texpage);
+ }
+ void gr_draw_line(int x0, int y0, int x1, int y1, uint16_t c) { g_b->draw_line(x0, y0, x1, y1, c); }
+diff --git a/runtime/src/hd_texture_dump.cpp b/runtime/src/hd_texture_dump.cpp
+new file mode 100644
+index 000000000..833d1aeb4
+--- /dev/null
++++ b/runtime/src/hd_texture_dump.cpp
+@@ -0,0 +1,112 @@
++#include "hd_texture_dump.h"
++#include "hd_texture_pack.h"
++#include "gpu.h"
++#include "png_write.h"
++
++#include <cstdio>
++#include <cstdlib>
++#include <filesystem>
++#include <string>
++#include <unordered_set>
++#include <vector>
++
++namespace fs = std::filesystem;
++
++extern "C" void (*gr_texture_draw_hook)(uint16_t, uint16_t, uint16_t, int, int, int, int);
++
++namespace {
++HdTexturePack* g_tracker = nullptr;
++bool g_checked = false;   // el entorno se lee una sola vez, en la primera llamada
++fs::path g_dir;
++std::unordered_set<uint64_t> g_done;   // texture/palette pairs already written (or failed)
++
++uint8_t c5(uint16_t c, int shift) { return (uint8_t)(((c >> shift) & 31u) * 255u / 31u); }
++
++void write_texture(uint32_t tex_hash, uint32_t pal_hash, int depth, uint16_t x, uint16_t y,
++                   unsigned w_words, unsigned h, uint16_t clut_x, uint16_t clut_y) {
++    const uint16_t* vram = gpu_get_vram();
++    const unsigned ppw = depth == HD_TEXTURE_DEPTH_4BPP ? 4u : depth == HD_TEXTURE_DEPTH_8BPP ? 2u : 1u;
++    const unsigned w = w_words * ppw;
++    std::vector<uint8_t> rgba((size_t)w * h * 4);
++    for (unsigned row = 0; row < h; ++row) {
++        for (unsigned px = 0; px < w; ++px) {
++            const uint16_t word = vram[((y + row) & 511u) * 1024u + ((x + px / ppw) & 1023u)];
++            uint16_t c = word;
++            if (ppw == 4) {
++                const unsigned idx = (word >> ((px & 3u) * 4u)) & 0xFu;
++                c = vram[(clut_y & 511u) * 1024u + ((clut_x + idx) & 1023u)];
++            } else if (ppw == 2) {
++                const unsigned idx = (word >> ((px & 1u) * 8u)) & 0xFFu;
++                c = vram[(clut_y & 511u) * 1024u + ((clut_x + idx) & 1023u)];
++            }
++            uint8_t* o = &rgba[((size_t)row * w + px) * 4];
++            o[0] = c5(c, 0);
++            o[1] = c5(c, 5);
++            o[2] = c5(c, 10);
++            o[3] = c == 0 ? 0 : 255;   // 0x0000 es transparente en PS1
++        }
++    }
++    char name[32];
++    std::snprintf(name, sizeof name, "%08x-%08x.png", tex_hash, pal_hash);
++    const fs::path out = g_dir / name;
++    std::error_code ec;
++    if (fs::exists(out, ec)) return;   // de una sesión anterior
++    FILE* f = std::fopen(out.string().c_str(), "wb");
++    if (!f) return;
++    png_write_rgba(f, rgba.data(), w, h);
++    std::fclose(f);
++}
++}  // namespace
++
++extern "C" void hd_texture_dump_init(void) {
++    if (g_checked) return;
++    g_checked = true;
++    const char* dir = std::getenv("PSXRECOMP_HD_TEXTURE_DUMP");
++    if (!dir || !dir[0]) return;
++    std::error_code ec;
++    g_dir = fs::path(dir);
++    fs::create_directories(g_dir, ec);
++    if (ec || !hd_texture_pack_create_tracker(&g_tracker)) {
++        std::fprintf(stderr, "psxrecomp: no se pudo activar el volcado de texturas en %s\n", dir);
++        g_tracker = nullptr;
++        return;
++    }
++    gr_texture_draw_hook = hd_texture_dump_draw;
++    std::fprintf(stdout, "psxrecomp: volcado de texturas en %s\n", dir);
++}
++
++extern "C" int hd_texture_dump_enabled(void) {
++    hd_texture_dump_init();
++    return g_tracker != nullptr;
++}
++
++extern "C" void hd_texture_dump_upload(int x, int y, int w, int h, const uint16_t* words) {
++    if (!hd_texture_dump_enabled() || w <= 0 || h <= 0) return;
++    hd_texture_pack_track_upload(g_tracker, (uint16_t)x, (uint16_t)y, (uint16_t)w, (uint16_t)h,
++                                 words, (size_t)w * (size_t)h, nullptr);
++}
++
++extern "C" void hd_texture_dump_draw(uint16_t texpage, uint16_t clut_x, uint16_t clut_y,
++                                     int u_min, int u_max, int v_min, int v_max) {
++    if (!hd_texture_dump_enabled()) return;
++    const int depth = (texpage >> 7) & 3;
++    if (depth > HD_TEXTURE_DEPTH_16BPP) return;
++    HdTextureDrawQuery q{};
++    q.page_x = (uint16_t)((texpage & 0xFu) * 64u);
++    q.page_y = (uint16_t)(((texpage >> 4) & 1u) * 256u);
++    q.depth = (uint8_t)depth;
++    q.u_first = (uint8_t)u_min; q.u_last = (uint8_t)u_max;
++    q.v_first = (uint8_t)v_min; q.v_last = (uint8_t)v_max;
++    q.clut_x = clut_x; q.clut_y = clut_y;
++    q.vram = gpu_get_vram();
++    q.vram_word_count = 1024u * 512u;
++    HdTextureMatch m;
++    uint32_t tex_hash = 0;
++    uint16_t x = 0, y = 0;
++    const int fr = hd_texture_pack_find_upload(g_tracker, &q, &m, &tex_hash, &x, &y);
++    if (fr != HD_TEXTURE_LOOKUP_FOUND)
++        return;
++    const uint32_t pal_hash = hd_texture_hash_clut(q.vram, q.vram_word_count, clut_x, clut_y, q.depth);
++    if (!g_done.insert(((uint64_t)tex_hash << 32) | pal_hash).second) return;
++    write_texture(tex_hash, pal_hash, depth, x, y, m.upload_width_words, m.upload_height, clut_x, clut_y);
++}
+diff --git a/runtime/src/hd_texture_pack.cpp b/runtime/src/hd_texture_pack.cpp
+index 745961ddf..1b34b147e 100644
+--- a/runtime/src/hd_texture_pack.cpp
++++ b/runtime/src/hd_texture_pack.cpp
+@@ -882,6 +882,12 @@ int hd_texture_pack_create(const char* explicit_root,
+     }
+ }
+ 
++int hd_texture_pack_create_tracker(HdTexturePack** out_pack) {
++    if (!out_pack) return 0;
++    *out_pack = new (std::nothrow) HdTexturePack();
++    return *out_pack ? 1 : 0;
++}
++
+ void hd_texture_pack_destroy(HdTexturePack* pack) {
+     delete pack;
+ }
+@@ -1222,6 +1228,40 @@ int hd_texture_pack_match(HdTexturePack* pack,
+     return HD_TEXTURE_LOOKUP_FOUND;
+ }
+ 
++int hd_texture_pack_find_upload(HdTexturePack* pack,
++                                const HdTextureDrawQuery* query,
++                                HdTextureMatch* out_match,
++                                uint32_t* out_texture_hash,
++                                uint16_t* out_x,
++                                uint16_t* out_y) {
++    if (out_match) std::memset(out_match, 0, sizeof(*out_match));
++    if (!pack || !query || query->depth > HD_TEXTURE_DEPTH_16BPP)
++        return HD_TEXTURE_LOOKUP_ERROR;
++    const std::vector<Rect> wanted = query_rectangles(*query);
++    if (wanted.empty()) return HD_TEXTURE_LOOKUP_ERROR;
++    std::vector<uint64_t> candidate_serials;
++    upload_index_collect(pack, wanted, &candidate_serials);
++    const Upload* candidate = nullptr;
++    for (const uint64_t serial : candidate_serials) {
++        const auto indexed = pack->upload_by_serial.find(serial);
++        if (indexed == pack->upload_by_serial.end() || !indexed->second) continue;
++        if (!covered_by_upload(*indexed->second, wanted)) continue;
++        if (candidate) return HD_TEXTURE_LOOKUP_AMBIGUOUS;
++        candidate = indexed->second;
++    }
++    if (!candidate || candidate->fragments.empty()) return HD_TEXTURE_LOOKUP_NONE;
++    if (out_match) {
++        out_match->upload_serial = candidate->serial;
++        out_match->upload_width_words = candidate->width;
++        out_match->upload_height = candidate->height;
++    }
++    if (out_texture_hash) *out_texture_hash = candidate->hash;
++    const Fragment& first = candidate->fragments.front();
++    if (out_x) *out_x = static_cast<uint16_t>(first.rect.x - first.source_x);
++    if (out_y) *out_y = static_cast<uint16_t>(first.rect.y - first.source_y);
++    return HD_TEXTURE_LOOKUP_FOUND;
++}
++
+ int hd_texture_pack_match_draw(HdTexturePack* pack,
+                                uint16_t texpage,
+                                uint16_t clut_x,
 diff --git a/runtime/src/interrupts.c b/runtime/src/interrupts.c
 index 519c8f57d..25a529255 100644
 --- a/runtime/src/interrupts.c
@@ -689,6 +1018,56 @@ index 1e8bc849c..fbb8b8bed 100644
 +    s_wheel_timer = 0;
 +    s_wheel_button = 0;
 +}
+diff --git a/runtime/src/png_write.h b/runtime/src/png_write.h
+index 8347b46ad..db86c6c35 100644
+--- a/runtime/src/png_write.h
++++ b/runtime/src/png_write.h
+@@ -56,7 +56,7 @@ static void png_chunk(FILE *f, const char *type, const uint8_t *data, size_t len
+     png_put_be32(f, crc ^ 0xFFFFFFFFu);
+ }
+ /* Write an RGB (3 bytes/pixel, top-down) buffer as a PNG. Returns 1 on success. */
+-static int png_write_rgb(FILE *f, const uint8_t *rgb, uint32_t w, uint32_t h) {
++static int png_write_px(FILE *f, const uint8_t *rgb, uint32_t w, uint32_t h, uint32_t ch) {
+     static const uint8_t sig[8] = { 137,80,78,71,13,10,26,10 };
+     fwrite(sig, 1, 8, f);
+ 
+@@ -64,20 +64,20 @@ static int png_write_rgb(FILE *f, const uint8_t *rgb, uint32_t w, uint32_t h) {
+     ihdr[0]=(uint8_t)(w>>24); ihdr[1]=(uint8_t)(w>>16); ihdr[2]=(uint8_t)(w>>8); ihdr[3]=(uint8_t)w;
+     ihdr[4]=(uint8_t)(h>>24); ihdr[5]=(uint8_t)(h>>16); ihdr[6]=(uint8_t)(h>>8); ihdr[7]=(uint8_t)h;
+     ihdr[8]=8;   /* bit depth   */
+-    ihdr[9]=2;   /* color type 2 = truecolor RGB */
++    ihdr[9]=ch == 4 ? 6 : 2;   /* 6 = RGBA, 2 = truecolor RGB */
+     ihdr[10]=0;  /* compression */
+     ihdr[11]=0;  /* filter      */
+     ihdr[12]=0;  /* interlace   */
+     png_chunk(f, "IHDR", ihdr, sizeof ihdr);
+ 
+     /* Filtered raw scanlines: each row prefixed with filter byte 0 (None). */
+-    size_t raw_len = (size_t)h * (1 + (size_t)w * 3);
++    size_t raw_len = (size_t)h * (1 + (size_t)w * ch);
+     uint8_t *raw = (uint8_t *)malloc(raw_len);
+     if (!raw) return 0;
+     for (uint32_t y = 0; y < h; y++) {
+-        uint8_t *row = raw + (size_t)y * (1 + (size_t)w * 3);
++        uint8_t *row = raw + (size_t)y * (1 + (size_t)w * ch);
+         row[0] = 0;
+-        memcpy(row + 1, rgb + (size_t)y * w * 3, (size_t)w * 3);
++        memcpy(row + 1, rgb + (size_t)y * w * ch, (size_t)w * ch);
+     }
+ 
+     /* zlib stream: 2-byte header + stored DEFLATE blocks + 4-byte Adler32. */
+@@ -109,4 +109,11 @@ static int png_write_rgb(FILE *f, const uint8_t *rgb, uint32_t w, uint32_t h) {
+     return 1;
+ }
+ 
++static int png_write_rgb(FILE *f, const uint8_t *rgb, uint32_t w, uint32_t h) {
++    return png_write_px(f, rgb, w, h, 3);
++}
++static int png_write_rgba(FILE *f, const uint8_t *rgba, uint32_t w, uint32_t h) {
++    return png_write_px(f, rgba, w, h, 4);
++}
++
+ #endif /* PSX_PNG_WRITE_H */
 diff --git a/runtime/tests/test_mouse_camera.c b/runtime/tests/test_mouse_camera.c
 index 4bf71d6ac..3c6082348 100644
 --- a/runtime/tests/test_mouse_camera.c

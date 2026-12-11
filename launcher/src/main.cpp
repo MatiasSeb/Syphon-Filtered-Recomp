@@ -85,8 +85,14 @@ std::string play_time_text(long long secs) {
 
 #ifdef _WIN32
 // Lanza el juego en su carpeta de build; devuelve el handle del proceso (o nullptr).
-HANDLE launch_game(const GameEntry& g, std::string& error) {
+// Carpeta del volcado de texturas (Gráficos → Guardar texturas) de un juego.
+fs::path texture_dump_dir(const GameEntry& g) { return g.build_dir / "texture-dump"; }
+
+HANDLE launch_game(const GameEntry& g, bool texture_dump, std::string& error) {
     std::wstring cmd = L"\"" + g.exe.wstring() + L"\" --no-launcher";
+    // El runtime lee PSXRECOMP_HD_TEXTURE_DUMP al arrancar; el hijo hereda el entorno.
+    SetEnvironmentVariableW(L"PSXRECOMP_HD_TEXTURE_DUMP",
+                            texture_dump ? texture_dump_dir(g).wstring().c_str() : nullptr);
     STARTUPINFOW si{};
     si.cb = sizeof si;
     PROCESS_INFORMATION pi{};
@@ -510,7 +516,7 @@ int main(int, char**) {
         ensure_launcher_controls(g, collection.share[kShareControls] ? shared_source(collection, g) : nullptr);
         save_players(g, load_game_settings(g).controls.players, err);
         prepare_play(g);   // disco y memory cards del jugador en el settings.toml del juego
-        HANDLE proc = launch_game(g, err);
+        HANDLE proc = launch_game(g, collection.texture_dump, err);
         if (!proc) { message = err; return; }
         g.last_played = (long long)std::time(nullptr);
         g.session_start = g.last_played;   // si el launcher se cierra, se cuenta al volver
@@ -1321,6 +1327,21 @@ int main(int, char**) {
                                 &v.renderer, kRen, 3);
                 ch |= set_check(T("Interpolación de cuadros"), T("No recomendado: más fluidez creando "
                                 "cuadros intermedios. Puede causar artefactos y lag."), &v.frame_interpolation);
+                if (set_check(T("Guardar texturas (packs HD)"), T("Para crear packs de texturas en alta "
+                              "resolución: cada textura que dibuja el juego se guarda una vez como PNG. "
+                              "Vale para los 3 juegos y baja un poco el rendimiento; déjalo apagado para jugar."),
+                              &collection.texture_dump))
+                    save_state(state_file, collection);
+#ifdef _WIN32
+                if (collection.texture_dump) {
+                    ImGui::SetCursorPosX(ImGui::GetCursorPosX() + theme::kLabelW * ui);
+                    if (ImGui::Button(T("Abrir carpeta de texturas"))) {
+                        std::error_code ec_;
+                        fs::create_directories(texture_dump_dir(g), ec_);
+                        open_folder(texture_dump_dir(g));
+                    }
+                }
+#endif
                 if (ch) saved(save_shared(kShareVideo, [&](const GameEntry& t_, std::string& e_) { return save_video(t_, v, e_); }, err), err);
                 break;
             }
