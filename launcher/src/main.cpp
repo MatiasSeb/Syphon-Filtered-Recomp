@@ -87,6 +87,8 @@ std::string play_time_text(long long secs) {
 // Lanza el juego en su carpeta de build; devuelve el handle del proceso (o nullptr).
 // Carpeta del volcado de texturas (Gráficos → Guardar texturas) de un juego.
 fs::path texture_dump_dir(const GameEntry& g) { return g.build_dir / "texture-dump"; }
+// Pack HD: el jugador deja aquí los PNG del pack; si la carpeta tiene algo, el juego lo usa.
+fs::path texture_pack_dir(const GameEntry& g) { return g.build_dir / "texture-pack"; }
 
 HANDLE launch_game(const GameEntry& g, bool texture_dump, std::string& error) {
     // Con PGXP se usa el exe compilado con los ganchos de PGXP, si la instalación lo trae.
@@ -98,6 +100,11 @@ HANDLE launch_game(const GameEntry& g, bool texture_dump, std::string& error) {
     // El runtime lee PSXRECOMP_HD_TEXTURE_DUMP al arrancar; el hijo hereda el entorno.
     SetEnvironmentVariableW(L"PSXRECOMP_HD_TEXTURE_DUMP",
                             texture_dump ? texture_dump_dir(g).wstring().c_str() : nullptr);
+    std::error_code pack_ec;
+    const bool has_pack = fs::is_directory(texture_pack_dir(g), pack_ec) &&
+                          !fs::is_empty(texture_pack_dir(g), pack_ec);
+    SetEnvironmentVariableW(L"PSXRECOMP_HD_TEXTURE_ROOT",
+                            has_pack ? texture_pack_dir(g).wstring().c_str() : nullptr);
     STARTUPINFOW si{};
     si.cb = sizeof si;
     PROCESS_INFORMATION pi{};
@@ -1351,6 +1358,12 @@ int main(int, char**) {
                         open_folder(texture_dump_dir(g));
                     }
                 }
+                ImGui::AlignTextToFramePadding();
+                ImGui::TextUnformatted(T("Pack de texturas HD"));
+                ImGui::SameLine(theme::kLabelW * ui);
+                if (ImGui::Button(T("Abrir carpeta del pack"))) open_folder(texture_pack_dir(g));
+                ImGui::SetItemTooltip(T("Copia aquí los PNG de un pack de texturas para este juego. "
+                                        "Si la carpeta tiene archivos, el juego los usa al jugar (solo OpenGL)."));
 #endif
                 if (ch) saved(save_shared(kShareVideo, [&](const GameEntry& t_, std::string& e_) { return save_video(t_, v, e_); }, err), err);
                 break;

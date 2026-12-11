@@ -157,10 +157,10 @@ index e9ad1263c..57e04a592 100644
  /* Presentation-only gamma adjustment. gamma = 1.0 is the identity; values
 diff --git a/runtime/include/hd_texture_dump.h b/runtime/include/hd_texture_dump.h
 new file mode 100644
-index 000000000..d43576912
+index 000000000..0236e01ba
 --- /dev/null
 +++ b/runtime/include/hd_texture_dump.h
-@@ -0,0 +1,27 @@
+@@ -0,0 +1,43 @@
 +#ifndef PSXRECOMP_HD_TEXTURE_DUMP_H
 +#define PSXRECOMP_HD_TEXTURE_DUMP_H
 +
@@ -182,6 +182,22 @@ index 000000000..d43576912
 +/* A textured draw: PS1 texpage word, CLUT position and the UV range it used. */
 +void hd_texture_dump_draw(uint16_t texpage, uint16_t clut_x, uint16_t clut_y,
 +                          int u_min, int u_max, int v_min, int v_max);
++
++/* HD texture replacement. PSXRECOMP_HD_TEXTURE_ROOT=<dir> loads a pack (the
++ * numbered PNGs the dump writes, or a Beetle-style Hashes.ini pack). The GL
++ * renderer asks find() per textured draw, then pixels() once per key to build
++ * its own GL texture. Off (the default) enabled() is 0 and nothing is tracked. */
++typedef struct HdReplaceHit {
++    uint64_t key;                     /* texture_hash << 32 | palette_hash */
++    float u0, v0, uw, vh;             /* the pack image in texture-page texels */
++} HdReplaceHit;
++int  hd_texture_replace_enabled(void);
++int  hd_texture_replace_find(uint16_t texpage, uint16_t clut_x, uint16_t clut_y,
++                             int u_min, int u_max, int v_min, int v_max, HdReplaceHit* out);
++/* 1 when the decoded RGBA is ready (decoding runs in the background). */
++int  hd_texture_replace_pixels(uint64_t key, const uint8_t** rgba, uint32_t* w,
++                               uint32_t* h, uint32_t* stride, void** lease);
++void hd_texture_replace_release(void* lease);
 +
 +#ifdef __cplusplus
 +}
@@ -417,10 +433,18 @@ index 0e963b232..96362ee9b 100644
                          vram_write_w, vram_write_h);
      gp0_state = GP0_IDLE;
 diff --git a/runtime/src/gpu_gl_renderer.c b/runtime/src/gpu_gl_renderer.c
-index 4044d0010..2c977dfbc 100644
+index 4044d0010..38e784c46 100644
 --- a/runtime/src/gpu_gl_renderer.c
 +++ b/runtime/src/gpu_gl_renderer.c
-@@ -333,6 +333,9 @@ static float         s_present_gamma = 1.0f;
+@@ -88,6 +88,7 @@
+ #include <stdio.h>
+ #include <stdlib.h>
+ #include <string.h>
++#include "hd_texture_dump.h"   /* reemplazo de texturas HD */
+ #include "png_write.h"   /* png_write_rgb ΞΒ²Ξ²β€Β¬Ξ²β‚¬Β present_shot readback */
+ 
+ #ifndef GL_BGRA
+@@ -333,6 +334,9 @@ static float         s_present_gamma = 1.0f;
   * effect is applied exactly once, at native-line pitch. */
  static int           s_scanline_on = 0;
  static float         s_scanline_strength = 0.5f;
@@ -430,7 +454,56 @@ index 4044d0010..2c977dfbc 100644
  static GLint         s_present_uScanline = -1, s_present_uScanStrength = -1;
  static GLint         s_present_uScanLines = -1, s_present_uScanScale = -1;
  static GLuint        s_interp_prog = 0, s_interp_tex[3];
-@@ -911,9 +914,22 @@ static const char *PRESENT_VS =
+@@ -400,6 +404,48 @@ static float   s_pq[3];
+ static GLint s_uVram = -1, s_uTpage = -1, s_uClut = -1, s_uDepth = -1;
+ static GLint s_uRaw = -1, s_uSemipass = -1, s_uSemimode = -1;
+ static GLint s_uTwin = -1, s_uMaskset = -1, s_uFilter = -1;
++/* HD texture replacement: the open textured batch's pack texture (0 = none) and
++ * its image rect in texture-page texels; both are batch keys. */
++static GLint s_uHd = -1, s_uHdOn = -1, s_uHdRect = -1;
++static GLuint s_tb_hd = 0;
++static float s_tb_hd_rect[4];
++static int s_hd_on = -1;   /* -1 = not asked yet */
++/* shortcut: fixed-size cache with least-recently-used eviction and no cleanup at
++ * shutdown; a pack with more than HD_CACHE live textures re-uploads every frame. */
++#define HD_CACHE 512
++static struct { uint64_t key; GLuint tex; uint32_t used; } s_hd_cache[HD_CACHE];
++static uint32_t s_hd_clock;
++static GLuint hd_tex_for(uint64_t key) {
++    int free_i = -1, old_i = 0;
++    for (int i = 0; i < HD_CACHE; i++) {
++        if (s_hd_cache[i].tex && s_hd_cache[i].key == key) {
++            s_hd_cache[i].used = ++s_hd_clock;
++            return s_hd_cache[i].tex;
++        }
++        if (!s_hd_cache[i].tex) { if (free_i < 0) free_i = i; }
++        else if (s_hd_cache[i].used < s_hd_cache[old_i].used) old_i = i;
++    }
++    const uint8_t *rgba; uint32_t w, h, stride; void *lease;
++    if (!hd_texture_replace_pixels(key, &rgba, &w, &h, &stride, &lease)) return 0;
++    int i = free_i >= 0 ? free_i : old_i;
++    if (s_hd_cache[i].tex) glDeleteTextures(1, &s_hd_cache[i].tex);
++    GLuint t = 0;
++    glGenTextures(1, &t);
++    p_glActiveTexture(PSXGL_TEXTURE0 + 3);
++    glBindTexture(GL_TEXTURE_2D, t);
++    glPixelStorei(GL_UNPACK_ALIGNMENT, 4);
++    glPixelStorei(0x0CF2 /* GL_UNPACK_ROW_LENGTH */, (GLint)(stride / 4));
++    glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8, (GLsizei)w, (GLsizei)h, 0, GL_RGBA, GL_UNSIGNED_BYTE, rgba);
++    glPixelStorei(0x0CF2, 0);
++    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
++    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
++    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, 0x812F /* GL_CLAMP_TO_EDGE */);
++    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, 0x812F);
++    p_glActiveTexture(PSXGL_TEXTURE0);
++    hd_texture_replace_release(lease);
++    s_hd_cache[i].key = key; s_hd_cache[i].tex = t; s_hd_cache[i].used = ++s_hd_clock;
++    return t;
++}
+ static GLint s_uLimits = -1;
+ static GLint s_geo_uField = -1, s_tex_uField = -1;
+ static GLint s_geo_uFieldScale = -1, s_tex_uFieldScale = -1;
+@@ -911,9 +957,22 @@ static const char *PRESENT_VS =
      "uniform int   u_scanline;\n" \
      "uniform float u_scanline_strength;\n" \
      "uniform float u_scanline_lines;\n" \
@@ -454,7 +527,7 @@ index 4044d0010..2c977dfbc 100644
      "  if (u_scanline == 0) return rgb;\n" \
      "  float gate = clamp(u_scanline_scale - 1.0, 0.0, 1.0);\n" \
      "  if (gate <= 0.0) return rgb;\n" \
-@@ -962,6 +978,14 @@ static const char *PRESENT_FS =
+@@ -962,6 +1021,14 @@ static const char *PRESENT_FS =
      PSX_SCANLINE_FUNC
      "void main(){\n"
      "  vec2 uv = v_uv;\n"
@@ -469,7 +542,7 @@ index 4044d0010..2c977dfbc 100644
      "  vec4 c;\n"
      "  if (u_sharp == 2) { c = bicubic(uv); }\n"
      "  else {\n"
-@@ -979,7 +1003,7 @@ static const char *PRESENT_FS =
+@@ -979,7 +1046,7 @@ static const char *PRESENT_FS =
      "    }\n"
      "    c = texture(u_tex, uv);\n"
      "  }\n"
@@ -478,7 +551,77 @@ index 4044d0010..2c977dfbc 100644
      "  if (u_gamma > 0.0 && u_gamma != 1.0) c.rgb = pow(max(c.rgb, vec3(0.0)), vec3(1.0 / u_gamma));\n"
      "  frag = c;\n"
      "}\n";
-@@ -2761,8 +2785,14 @@ static void present_set_gamma(GLint uniform, int apply) {
+@@ -1114,6 +1181,7 @@ static const char *TEX_FS =
+     "uniform int u_filter;    /* 1 = bilinear */\n"
+     "uniform int u_skip_field, u_field_scale;\n"
+     "uniform float u_shift;\n"
++    "uniform sampler2D u_hd; uniform int u_hd_on; uniform vec4 u_hd_rect;\n"
+     "int vram_at(int x, int y){\n"
+     "  ivec2 p = ivec2(x & 1023, y & 511);\n"
+     "  if (any(greaterThanEqual(p, textureSize(u_vram, 0)))) return 0;\n"
+@@ -1180,6 +1248,12 @@ static const char *TEX_FS =
+     "                + float((c01 >> 15) & 1) * w01 + float((c11 >> 15) & 1) * w11) / opac;\n"
+     "    stp = stpf >= 0.5 ? 1 : 0;\n"
+     "  }\n"
++    "  if (u_hd_on != 0) {  /* HD pack: colour from the pack, cutout+STP from the original */\n"
++    "    vec2 huv = (clamp(uv, vec2(v_limits.xy), vec2(v_limits.zw) + 1.0) - u_hd_rect.xy) / u_hd_rect.zw;\n"
++    "    vec4 h = texture(u_hd, huv);\n"
++    "    if (h.a < 0.5) discard;\n"
++    "    rgb = h.rgb;\n"
++    "  }\n"
+     "  if (u_semipass == 1 && stp == 1) discard;\n"
+     "  if (u_semipass == 2 && stp == 0) discard;\n"
+     "  if (v_raw == 0) rgb = clamp(rgb * v_col.rgb * 2.0, 0.0, 1.0);\n"
+@@ -1875,6 +1949,14 @@ static void flush_tex_batch(void) {
+     p_glUniform4i(s_uTwin, s_tb_twin[0], s_tb_twin[1], s_tb_twin[2], s_tb_twin[3]);
+     p_glUniform1i(s_uMaskset, s_tb_mask);
+     p_glUniform1i(s_uFilter, s_tb_filter);
++    p_glUniform1i(s_uHdOn, s_tb_hd != 0);
++    if (s_tb_hd) {
++        p_glActiveTexture(PSXGL_TEXTURE0 + 3);
++        glBindTexture(GL_TEXTURE_2D, s_tb_hd);
++        p_glActiveTexture(PSXGL_TEXTURE0);
++        p_glUniform1i(s_uHd, 3);
++        p_glUniform4f(s_uHdRect, s_tb_hd_rect[0], s_tb_hd_rect[1], s_tb_hd_rect[2], s_tb_hd_rect[3]);
++    }
+     p_glUniform1i(s_tex_uField, s_tb_field);
+     p_glUniform1i(s_tex_uFieldScale, s_scale);
+     p_glBindVertexArray(s_tex_vao);
+@@ -2113,6 +2195,17 @@ static void gpu_textured_triangle(const int *xs, const int *ys,
+          * immutable bank may batch the single-pass dual-source cases: it
+          * cannot alias a render target, keeps painter order, and still splits
+          * on opaque transitions, bank/state changes, masking or subtraction. */
++        GLuint hd = 0;
++        float hdr[4] = {0, 0, 1, 1};
++        if (s_hd_on < 0) s_hd_on = hd_texture_replace_enabled();
++        if (s_hd_on && !s_selected_bank_tex && (twx | twy) == 0 &&
++            lim[0] <= lim[2] && lim[1] <= lim[3]) {
++            HdReplaceHit hit;
++            if (hd_texture_replace_find(texpage, clut_x, clut_y, lim[0], lim[2], lim[1], lim[3], &hit) &&
++                (hd = hd_tex_for(hit.key)) != 0) {
++                hdr[0] = hit.u0; hdr[1] = hit.v0; hdr[2] = hit.uw; hdr[3] = hit.vh;
++            }
++        }
+         int isolate = semi >= 0 &&
+             !mod_texture_bank_batchable(s_selected_bank_tex != 0, s_mask_check, semi);
+         int reason = -1;
+@@ -2122,6 +2215,7 @@ static void gpu_textured_triangle(const int *xs, const int *ys,
+             else if (batch_semi != s_tb_semi) reason = 1;
+             else if (s_mask_set != s_tb_mask) reason = 2;
+             else if (s_tex_filter != s_tb_filter) reason = 3;
++            else if (hd != s_tb_hd || (hd && memcmp(hdr, s_tb_hd_rect, sizeof hdr) != 0)) reason = 3;
+             else if (gate != s_tb_gate || field != s_tb_field) reason = 4;
+             else if (twx != s_tb_twin[0] || twy != s_tb_twin[1] ||
+                      tox != s_tb_twin[2] || toy != s_tb_twin[3]) reason = 5;
+@@ -2135,6 +2229,7 @@ static void gpu_textured_triangle(const int *xs, const int *ys,
+             s_tb_field = field;
+             s_tb_semi = batch_semi; s_tb_mask = s_mask_set; s_tb_filter = s_tex_filter; s_tb_gate = gate;
+             s_tb_bank_tex = s_selected_bank_tex;
++            s_tb_hd = hd; memcpy(s_tb_hd_rect, hdr, sizeof hdr);
+             s_tb_twin[0] = twx; s_tb_twin[1] = twy; s_tb_twin[2] = tox; s_tb_twin[3] = toy;
+         }
+         float *vp = &s_tb[s_tb_n * TEXV];
+@@ -2761,8 +2856,14 @@ static void present_set_gamma(GLint uniform, int apply) {
   * hold-last drawable) to force the effect off ΞΒ²Ξ²β€Β¬Ξ²β‚¬Β program uniforms persist, so
   * every content draw must state its own choice. */
  static void present_set_scanline(GLint uOn, GLint uStr, GLint uLines,
@@ -494,7 +637,7 @@ index 4044d0010..2c977dfbc 100644
      if (uOn < 0) return;
      int on = (s_scanline_on && pitch_lines > 0 && disp_lines > 0 && out_h > 0)
                   ? 1 : 0;
-@@ -2775,10 +2805,12 @@ static void present_set_scanline(GLint uOn, GLint uStr, GLint uLines,
+@@ -2775,10 +2876,12 @@ static void present_set_scanline(GLint uOn, GLint uStr, GLint uLines,
  #define PRESENT_SCANLINE(pitch, disp, oh)                                   \
      present_set_scanline(s_present_uScanline, s_present_uScanStrength,      \
                           s_present_uScanLines, s_present_uScanScale,        \
@@ -507,7 +650,7 @@ index 4044d0010..2c977dfbc 100644
                           (pitch), (disp), (oh))
  
  /* Display aspect for the present letterbox. Default 4:3 (native). When a wide
-@@ -2802,6 +2834,11 @@ void gl_renderer_set_scanlines(int on, float strength) {
+@@ -2802,6 +2905,11 @@ void gl_renderer_set_scanlines(int on, float strength) {
      s_scanline_strength = strength;
  }
  
@@ -519,7 +662,17 @@ index 4044d0010..2c977dfbc 100644
  int gl_renderer_get_scanlines(float *strength) {
      if (strength) *strength = s_scanline_strength;
      return s_scanline_on;
-@@ -3148,6 +3185,10 @@ int gl_renderer_init_context(SDL_Window *win) {
+@@ -2923,6 +3031,9 @@ static int init_gpu_raster(void) {
+     s_uTwin     = p_glGetUniformLocation(s_tex_prog, "u_twin");
+     s_uMaskset  = p_glGetUniformLocation(s_tex_prog, "u_maskset");
+     s_uFilter   = p_glGetUniformLocation(s_tex_prog, "u_filter");
++    s_uHd       = p_glGetUniformLocation(s_tex_prog, "u_hd");
++    s_uHdOn     = p_glGetUniformLocation(s_tex_prog, "u_hd_on");
++    s_uHdRect   = p_glGetUniformLocation(s_tex_prog, "u_hd_rect");
+     s_uLimits   = p_glGetUniformLocation(s_tex_prog, "u_limits");
+     s_geo_uField = p_glGetUniformLocation(s_geo_prog, "u_skip_field");
+     s_tex_uField = p_glGetUniformLocation(s_tex_prog, "u_skip_field");
+@@ -3148,6 +3259,10 @@ int gl_renderer_init_context(SDL_Window *win) {
                  p_glGetUniformLocation(s_interp_prog, "u_scanline_lines");
              s_interp_uScanScale =
                  p_glGetUniformLocation(s_interp_prog, "u_scanline_scale");
@@ -586,10 +739,10 @@ index e3526eb86..ac8343ef1 100644
  void gr_draw_line(int x0, int y0, int x1, int y1, uint16_t c) { g_b->draw_line(x0, y0, x1, y1, c); }
 diff --git a/runtime/src/hd_texture_dump.cpp b/runtime/src/hd_texture_dump.cpp
 new file mode 100644
-index 000000000..833d1aeb4
+index 000000000..c1548a241
 --- /dev/null
 +++ b/runtime/src/hd_texture_dump.cpp
-@@ -0,0 +1,112 @@
+@@ -0,0 +1,178 @@
 +#include "hd_texture_dump.h"
 +#include "hd_texture_pack.h"
 +#include "gpu.h"
@@ -672,10 +825,76 @@ index 000000000..833d1aeb4
 +    return g_tracker != nullptr;
 +}
 +
++namespace {
++HdTexturePack* g_pack = nullptr;   // pack HD cargado (reemplazo)
++bool g_pack_checked = false;
++}
++
++extern "C" int hd_texture_replace_enabled(void) {
++    if (g_pack_checked) return g_pack != nullptr;
++    g_pack_checked = true;
++    const char* root = std::getenv("PSXRECOMP_HD_TEXTURE_ROOT");
++    if (!root || !root[0]) return 0;
++    char err[256] = "";
++    if (!hd_texture_pack_create(root, &g_pack, err, sizeof err)) {
++        std::fprintf(stderr, "psxrecomp: no se pudo cargar el pack de texturas %s: %s\n", root, err);
++        g_pack = nullptr;
++        return 0;
++    }
++    hd_texture_pack_set_decode_budget(g_pack, (size_t)256 << 20);
++    HdTexturePackInfo info{};
++    hd_texture_pack_get_info(g_pack, &info);
++    std::fprintf(stdout, "psxrecomp: pack de texturas HD: %zu imágenes en %s\n",
++                 info.replacement_file_count, info.replacement_root ? info.replacement_root : root);
++    return 1;
++}
++
++extern "C" int hd_texture_replace_find(uint16_t texpage, uint16_t clut_x, uint16_t clut_y,
++                                       int u_min, int u_max, int v_min, int v_max, HdReplaceHit* out) {
++    if (!hd_texture_replace_enabled()) return 0;
++    const int depth = (texpage >> 7) & 3;
++    if (depth > HD_TEXTURE_DEPTH_16BPP) return 0;
++    HdTextureMatch m;
++    if (hd_texture_pack_match_draw(g_pack, texpage, clut_x, clut_y, (uint8_t)u_min, (uint8_t)u_max,
++                                   (uint8_t)v_min, (uint8_t)v_max, gpu_get_vram(), 1024u * 512u,
++                                   &m) != HD_TEXTURE_LOOKUP_FOUND)
++        return 0;
++    const int shift = 2 - depth;   // texels por palabra: 4, 2, 1
++    out->key = ((uint64_t)m.entry.texture_hash << 32) | m.entry.palette_hash;
++    out->u0 = (float)(((u_min >> shift) - (int)m.source_word_x) << shift);
++    out->v0 = (float)(v_min - (int)m.source_y);
++    out->uw = (float)(m.upload_width_words << shift);
++    out->vh = (float)m.upload_height;
++    return 1;
++}
++
++extern "C" int hd_texture_replace_pixels(uint64_t key, const uint8_t** rgba, uint32_t* w,
++                                         uint32_t* h, uint32_t* stride, void** lease) {
++    if (!hd_texture_replace_enabled()) return 0;
++    const uint32_t tex = (uint32_t)(key >> 32), pal = (uint32_t)key;
++    if (hd_texture_pack_request_decode(g_pack, tex, pal) == HD_TEXTURE_LOOKUP_ERROR) return 0;
++    HdTexturePixels px{};
++    if (hd_texture_pack_acquire_decoded(g_pack, tex, pal, &px) != HD_TEXTURE_LOOKUP_FOUND) return 0;
++    *rgba = px.rgba; *w = px.width; *h = px.height; *stride = px.stride;
++    *lease = new HdTexturePixels(px);
++    return 1;
++}
++
++extern "C" void hd_texture_replace_release(void* lease) {
++    auto* px = static_cast<HdTexturePixels*>(lease);
++    if (!px) return;
++    hd_texture_pixels_release(px);
++    delete px;
++}
++
 +extern "C" void hd_texture_dump_upload(int x, int y, int w, int h, const uint16_t* words) {
-+    if (!hd_texture_dump_enabled() || w <= 0 || h <= 0) return;
-+    hd_texture_pack_track_upload(g_tracker, (uint16_t)x, (uint16_t)y, (uint16_t)w, (uint16_t)h,
-+                                 words, (size_t)w * (size_t)h, nullptr);
++    if (w <= 0 || h <= 0) return;
++    if (hd_texture_replace_enabled())
++        hd_texture_pack_track_upload(g_pack, (uint16_t)x, (uint16_t)y, (uint16_t)w, (uint16_t)h,
++                                     words, (size_t)w * (size_t)h, nullptr);
++    if (hd_texture_dump_enabled())
++        hd_texture_pack_track_upload(g_tracker, (uint16_t)x, (uint16_t)y, (uint16_t)w, (uint16_t)h,
++                                     words, (size_t)w * (size_t)h, nullptr);
 +}
 +
 +extern "C" void hd_texture_dump_draw(uint16_t texpage, uint16_t clut_x, uint16_t clut_y,
