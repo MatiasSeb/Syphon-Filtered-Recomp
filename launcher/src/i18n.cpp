@@ -138,8 +138,11 @@ const struct { const char* es; const char* en; } kTable[] = {
     {"Renderizador", "Renderer"},
     {"OpenGL es el probado con los tres juegos.", "OpenGL is the one tested with all three games."},
     {"Interpolación de cuadros", "Frame interpolation"},
-    {"Experimental: más fluidez creando cuadros intermedios. Puede causar artefactos.",
-     "Experimental: smoother motion by creating in-between frames. May cause artifacts."},
+    {"Reportar en GitHub", "Report on GitHub"},
+    {"Reporte copiado: pégalo en el formulario que se abrió",
+     "Report copied: paste it into the form that just opened"},
+    {"No recomendado: más fluidez creando cuadros intermedios. Puede causar artefactos y lag.",
+     "Not recommended: smoother motion by creating in-between frames. May cause artifacts and lag."},
 
     // Pantalla
     {"Ventana y filtros iguales en los tres (va junto con Gráficos). La pantalla ancha es aparte para cada juego.",

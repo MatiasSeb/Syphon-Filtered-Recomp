@@ -105,6 +105,13 @@ void open_folder(const fs::path& dir) {
     fs::create_directories(dir, ec);
     ShellExecuteW(nullptr, L"open", dir.wstring().c_str(), nullptr, nullptr, SW_SHOWNORMAL);
 }
+
+// Abre la plantilla "Reportar un problema" del repo en el navegador.
+void open_bug_report() {
+    ShellExecuteW(nullptr, L"open",
+                  L"https://github.com/MatiasSeb/Syphon-Filtered-Recomp/issues/new?template=bug_report.yml",
+                  nullptr, nullptr, SW_SHOWNORMAL);
+}
 #endif
 
 // ---- Imágenes (PNG -> textura GL) ----------------------------------------------
@@ -832,6 +839,12 @@ int main(int, char**) {
             }
             ImGui::SameLine();
 #ifdef _WIN32
+            if (ImGui::Button(T("Reportar en GitHub"), ImVec2(240 * ui, btn_h))) {
+                SDL_SetClipboardText(crash.summary().c_str());
+                notify(T("Reporte copiado: pégalo en el formulario que se abrió"));
+                open_bug_report();
+            }
+            ImGui::SameLine();
             if (ImGui::Button(T("Abrir carpeta"), ImVec2(200 * ui, btn_h)))
                 ShellExecuteW(nullptr, L"open", utf8_to_path(crash.folder).wstring().c_str(), nullptr,
                               nullptr, SW_SHOWNORMAL);
@@ -916,6 +929,9 @@ int main(int, char**) {
                 if (!st.ok && ImGui::Button(T("Ver log"), ImVec2(160 * ui, btn_h)))
                     ShellExecuteW(nullptr, L"open", utf8_to_path(st.log_file).wstring().c_str(), nullptr,
                                   nullptr, SW_SHOWNORMAL);
+                if (!st.ok) ImGui::SameLine();
+                if (!st.ok && ImGui::Button(T("Reportar en GitHub"), ImVec2(240 * ui, btn_h)))
+                    open_bug_report();
                 if (!st.ok) ImGui::SameLine();
 #endif
                 if (ImGui::Button(T("Volver a la biblioteca"), ImVec2(260 * ui, btn_h))) {
@@ -1272,8 +1288,8 @@ int main(int, char**) {
                 const char* const kRen[] = {"Software", "OpenGL", "Vulkan"};
                 ch |= set_combo(T("Renderizador"), T("OpenGL es el probado con los tres juegos."),
                                 &v.renderer, kRen, 3);
-                ch |= set_check(T("Interpolación de cuadros"), T("Experimental: más fluidez creando "
-                                "cuadros intermedios. Puede causar artefactos."), &v.frame_interpolation);
+                ch |= set_check(T("Interpolación de cuadros"), T("No recomendado: más fluidez creando "
+                                "cuadros intermedios. Puede causar artefactos y lag."), &v.frame_interpolation);
                 if (ch) saved(save_shared(kShareVideo, [&](const GameEntry& t_, std::string& e_) { return save_video(t_, v, e_); }, err), err);
                 break;
             }

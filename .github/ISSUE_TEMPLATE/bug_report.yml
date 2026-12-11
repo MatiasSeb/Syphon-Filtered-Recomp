@@ -23,8 +23,8 @@ body:
     id: version
     attributes:
       label: Versión / Version
-      description: El número del zip (por ejemplo v0.1.0). / The zip's version (e.g. v0.1.0).
-      placeholder: v0.1.0
+      description: El número del zip (por ejemplo v0.2.0). / The zip's version (e.g. v0.2.0). También está en el archivo VERSION de la carpeta. / It is also in the VERSION file in the folder.
+      placeholder: v0.2.0
     validations:
       required: true
   - type: textarea
@@ -54,3 +54,17 @@ body:
     attributes:
       label: Windows y tarjeta de video / Windows and GPU
       placeholder: Windows 11, NVIDIA RTX 3060
+  - type: textarea
+    id: settings
+    attributes:
+      label: Opciones que cambiaste / Settings you changed
+      description: Preset de gráficos, renderizador, pantalla ancha, interpolación, mods… Si no tocaste nada, déjalo vacío. / Graphics preset, renderer, widescreen, interpolation, mods… Leave empty if you changed nothing.
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: Antes de enviar / Before sending
+      options:
+        - label: Busqué en los issues abiertos y no está reportado. / I searched open issues and it isn't reported yet.
+          required: true
+        - label: Juego con mi propio disco original. / I play with my own original disc.
+          required: true

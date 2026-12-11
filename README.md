@@ -22,6 +22,8 @@ resolution. **No game data is included: you need your own discs.** Download the 
 files, click INSTALAR (install) on each game and then JUGAR (play). The game is generated and
 compiled on your PC from your own disc. Free and non-commercial.
 
+![Biblioteca del launcher en una instalación nueva](docs/img/biblioteca.jpg)
+
 ## Qué tiene
 
 | | SF1 | SF2 | SF3 |

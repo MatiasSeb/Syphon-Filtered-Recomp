@@ -1,0 +1,28 @@
+name: Sugerir una idea / Suggest an idea
+description: Algo que te gustaría que el launcher o los juegos tuvieran. / Something you'd like the launcher or the games to have.
+labels: ["idea"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Revisa primero el [roadmap](../blob/main/ROADMAP.md): puede que ya esté planeado.
+        Check the [roadmap](../blob/main/ROADMAP.md) first: it may already be planned.
+  - type: dropdown
+    id: game
+    attributes:
+      label: Juego / Game
+      options:
+        - Todos / All
+        - Syphon Filter (SF1)
+        - Syphon Filter 2 (SF2)
+        - Syphon Filter 3 (SF3)
+        - Launcher
+    validations:
+      required: true
+  - type: textarea
+    id: idea
+    attributes:
+      label: La idea / The idea
+      description: Qué te gustaría y para qué te sirve. / What you'd like and why it helps you.
+    validations:
+      required: true

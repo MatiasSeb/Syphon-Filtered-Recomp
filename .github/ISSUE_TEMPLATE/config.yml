@@ -1,1 +1,5 @@
-blank_issues_enabled: true
+blank_issues_enabled: false
+contact_links:
+  - name: Cómo instalar y jugar / How to install and play
+    url: https://github.com/MatiasSeb/Syphon-Filtered-Recomp#cómo-jugar-release
+    about: Requisitos, primera instalación y aviso de SmartScreen. / Requirements, first install and the SmartScreen warning.

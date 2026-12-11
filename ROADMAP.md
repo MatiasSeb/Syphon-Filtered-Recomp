@@ -1,6 +1,6 @@
 # Roadmap — Syphon Filter Recomped
 
-Revisado el 2026-12-10. La arquitectura está en `docs/ARQUITECTURA.md` y lo que ya funciona en
+Revisado el 2026-12-11. La arquitectura está en `docs/ARQUITECTURA.md` y lo que ya funciona en
 el README. Formato **Ahora / Después / Más adelante**. Lo hecho queda al final como registro.
 
 Estado: **v0.2.0** (2026-12-10) en
@@ -9,7 +9,8 @@ botones del mouse reasignables, saltar videos, guardados rápidos en el launcher
 inglés y aviso de versión nueva. Releases
 automáticos (GitHub Actions) con notas desde `CHANGELOG.md`, igual que Killer Instinct. Las
 pruebas en vivo de SF2 y SF3 (cambio de disco, partidas, ~25 niveles, HUD ancho) ya están
-hechas. Lo que sigue: cerrar los pendientes de abajo.
+hechas. Lo que sigue: la v0.3.0 (versus local, armas 1–9, exportar partidas, selector de
+misión y texturas HD) y después la v0.4.0 (60 FPS y versus online).
 
 ---
 
@@ -23,7 +24,7 @@ hechas. Lo que sigue: cerrar los pendientes de abajo.
 | 2 | **SF3: guardar y cargar partida** (2026-12-10): las partidas importadas de un `.gme` cargan, y guardar desde el juego funciona. | Sin esto SF3 no se puede jugar en varias sesiones. | **Hecho** |
 | 3 | **SF2 y SF3: recorrer niveles** sin capturas de overlays: probados unos 25 niveles cargando partidas (2026-12-10), sin cuelgues ni caídas. | Un overlay que falle puede colgar un nivel. | **Hecho** |
 | 4 | **SF3: HUD en pantalla ancha**: se ve bien, igual que en SF1 y SF2 (2026-12-10). | Se ve mal si está corrido. | **Hecho** |
-| 5 | Presets: **Mejorado** visto en los tres juegos (4×, suavizado, bilineal, corrección de geometría; 2026-12-10). Falta mirar **Fiel** dentro del juego y decidir `frame_interpolation` (hoy apagado). | Hoy es "experimental" en las notas. | **Casi** |
+| 5 | Presets **Fiel** y **Mejorado** vistos en los tres juegos (2026-12-10). La interpolación de cuadros queda como opción en Gráficos, apagada y marcada "no recomendado" (2026-12-11). | Hoy es "experimental" en las notas. | **Hecho** |
 
 **Blindar la instalación**
 
@@ -32,7 +33,7 @@ hechas. Lo que sigue: cerrar los pendientes de abajo.
 | 6 | Toolchain fijado a `cmake-clang-v1` v1.0.14 con verificación SHA-256 de la descarga. Probado de punta a punta el 2026-12-10 en carpeta nueva con perfil vacío: bajó la 1.0.14 desde la URL fija, pasó el SHA, se instaló en `.../cmake-clang-v1/1.0.14`, SF1 compiló (con toolchain de overlays) y abrió. | **Hecho** |
 | 7 | Tests en el workflow: `ctest` corre `mouse_aim` y `memcard_io` (importador de partidas con tarjetas sintéticas) antes de empaquetar; si fallan, no hay zip. | **Hecho** |
 | 8 | Descripción y etiquetas del repo (topics: static-recompilation, ps1, psxrecomp, syphon-filter…) puestas en la página del repo (2026-12-10). | **Hecho** |
-| 9 | Leer los primeros *Issues* de otros jugadores: la pantalla de error nunca se ha visto con un crash real. | Esperando reportes |
+| 9 | Repo listo para reportes (2026-12-11): plantillas "Reportar un problema" (con opciones cambiadas y casillas de revisión) y "Sugerir una idea", sin issues en blanco, y botón **Reportar en GitHub** en la pantalla de error y en la instalación fallida (copia el reporte y abre el formulario). Falta leer los primeros reportes: la pantalla de error nunca se ha visto con un crash real. | Esperando reportes |
 
 **Riesgos**
 
@@ -62,36 +63,47 @@ Tests nuevos en CI (6 en total): `memcard_io`, `savestates`, `update_check`,
 `mouse_pad_adapter` (runtime con el parche), `i18n_keys` y `mouse_aim`.
 
 Otros pendientes de esta etapa:
-- [ ] Perfil global en Controles y Mouse probado dentro del juego (Comodidad ya se probó).
-- [ ] `tools/build_all.sh` (parche + generar + compilar + release en un comando).
-- [ ] Ofrecer upstream los cambios de `patches/psxrecomp/`.
-- [ ] Capturas del launcher para el README (sin contenido del juego).
+- [x] Perfil global probado en los tres juegos: Controles, Mouse y Comodidad (2026-12-11).
+- [x] `tools/build_all.sh`: parche + tests + release, y con `--discs` genera y compila los
+      tres juegos con el toolchain del instalador (2026-12-11).
+- [ ] Capturas del launcher para el README (sin contenido del juego): la biblioteca ya está
+      (`docs/img/biblioteca.jpg`, 2026-12-11); faltan Configurar → Mouse y Partidas.
 - [ ] Idea, sin prioridad: zip "completo" para instalar sin internet (trae las herramientas
       en una carpeta junto al exe, ~240 MB, con sus avisos de licencia). Hoy el launcher
       busca las herramientas en el PC (compartidas con otros recomps del kit) y solo las
       baja si no están.
+
+## Próxima — v0.3.0 (versus local, armas y contenido)
+
+Elegida el 2026-12-11. El versus local va primero porque el versus online (v0.4.0) depende
+de que funcione.
+
+| # | Qué | Notas | Estado |
+|---|---|---|---|
+| 1 | **Versus local** en SF2 y SF3 con dos mandos, o teclado + mando. | Confirmar que el modo corre bien y que el launcher asigna el jugador 2. | Sin empezar |
+| 2 | **Teclas directas de armas (1–9)** además de la rueda, configurables en Configurar → Mouse/Controles junto a la rueda. | Probablemente otro cambio al runtime (`patches/psxrecomp`): preguntar antes. | Sin empezar |
+| 3 | **Exportar partidas** (una o la tarjeta entera) para llevarlas a otro emulador o consola. | Formatos: `.mcr`/`.mcd` (tarjeta cruda: DuckStation, ePSXe, PCSX, RetroArch `.srm`), `.gme` (DexDrive), `.vgs`, y `.mcs` para una sola partida. `.psv` (PS3) lleva firma: solo si sale fácil. | Sin empezar |
+| 4 | **Selector de misión** con los códigos de trucos originales de cada juego, para volver a niveles ya jugados. | | Sin empezar |
+| 5 | **Texturas en alta resolución** (packs de reemplazo). | El runtime ya trae el lector de packs (`hd_texture_pack`, formato `Hashes.ini` + PNG) y su test, pero **no está conectado al render**: hay que tocarlo en psxrecomp (preguntar antes). Falta también un modo para volcar texturas y armar packs. | Sin empezar · riesgo alto |
+
+## Después — v0.4.0 (60 FPS y online)
+
+- [ ] 60 FPS reales (lógica desbloqueada). Difícil: la física va atada a los cuadros.
+- [ ] Versus online con rollback por IP usando `lib/recomp-net` de psxrecomp (como
+      Killer Instinct), una vez probado el versus local de la v0.3.0.
 
 ## Más adelante
 
 - Saltar diálogos con una tecla (necesita investigar cómo los avanza cada juego).
 
 **Mouse y teclado**
-- [ ] Teclas directas a cada arma (1–9) además de la rueda.
 - [ ] Curva de aceleración opcional para trackpad.
 
 **Comodidad y contenido**
-- [ ] Exportar partidas (una o la tarjeta entera) para llevarlas a otro emulador.
-- [ ] Ver y administrar en el launcher los save states del juego (12 ranuras con
-      miniatura del runtime: `.pst` + `.thumb`).
-- [ ] Selector de misión con los códigos de trucos originales del juego (para volver a
-      niveles ya jugados).
 - [ ] Estadísticas por juego (misiones completadas, precisión, tiempo) leídas de la
       memoria del juego.
 
 **Gráficos y audio**
-- [ ] 60 FPS reales (lógica desbloqueada). Difícil: la física va atada a los cuadros;
-      antes, decidir si la interpolación de cuadros (`frame_interpolation`) basta.
-- [ ] Texturas en alta resolución (packs de reemplazo): revisar si el runtime lo permite.
 - [ ] PGXP completo: build variante `-DPSX_PGXP_VARIANT=ON` (duplica el tiempo de
       compilación). Probarlo en SF1 antes de decidir.
 - [ ] Filtro CRT mejorado (curva, máscara de fósforo), como Killer Instinct.
@@ -99,12 +111,6 @@ Otros pendientes de esta etapa:
 - [ ] Música en mejor calidad, si los archivos del disco lo permiten: investigar.
 - [ ] `CD Speed` (acelerador de cargas más agresivo): evaluar.
 - [ ] PGO (`-DPSX_PGO=generate/use`) para el build de juego.
-
-**Multijugador** (SF2 y SF3 tienen versus a pantalla dividida, no cooperativo)
-- [ ] Versus local con dos mandos, o teclado + mando: confirmar que el modo corre bien.
-- [ ] Versus online con rollback por IP usando `lib/recomp-net` de psxrecomp (como
-      Killer Instinct). Lo más grande de la lista: después del versus local y de probar
-      SF2 y SF3 a fondo.
 
 **Launcher**
 - [ ] Botón "Recapturar arte" (`tools/capture_art.py`).
@@ -114,6 +120,11 @@ Otros pendientes de esta etapa:
 - [ ] Recorrer todas las pantallas del launcher con un mando real.
 - [ ] Confirmar en el juego que `input.ini` toma la reasignación de botones.
 - [ ] Marcar los botones de mando repetidos (el teclado ya los marca).
+
+## Al final
+
+- [ ] Ofrecer upstream (a PSXRecomp) los cambios de `patches/psxrecomp/`: rueda y botones
+      del mouse configurables, y lo que se sume en la v0.3.0.
 
 ---
 
