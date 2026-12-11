@@ -6,6 +6,12 @@ Each version has its own `## vX.Y.Z` section, used as the Release notes when the
 
 ## Sin publicar
 
+### Añadido
+- **Filtro CRT mejorado** (Configurar → Gráficos → Estilo de TV): curvatura de pantalla y máscara de fósforo, cada una de 0 a 1. El preset Fiel las enciende suaves. Los juegos instalados antes necesitan reinstalarse para tenerlo.
+
+### Added (English)
+- **Better CRT filter** (Configure → Graphics → TV style): screen curvature and phosphor mask, 0 to 1 each. The Faithful preset turns them on lightly. Games installed earlier need a reinstall.
+
 ## v0.2.1 — 2026-12-11
 
 ### Añadido

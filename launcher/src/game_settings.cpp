@@ -320,6 +320,8 @@ GameSettings load_game_settings(const GameEntry& g) {
     v.crt_filter = index_of(kCrtFilters, tl::get_str(st, "video", "crt_filter", "raw"), 0);
     v.scanlines = tl::get_bool(st, "video", "scanlines", v.scanlines);
     v.scanline_strength = tl::get_float(st, "video", "scanline_strength", v.scanline_strength);
+    v.crt_curvature = tl::get_float(st, "video", "crt_curvature", v.crt_curvature);
+    v.crt_mask = tl::get_float(st, "video", "crt_mask", v.crt_mask);
     v.frame_interpolation = tl::get_bool(st, "video", "frame_interpolation", false);
     s.audio.volume = tl::get_int(st, "audio", "volume", 100);
     s.audio.spu_hq = tl::get_bool(st, "audio", "spu_hq", false);
@@ -391,6 +393,8 @@ bool save_video(const GameEntry& g, const VideoSettings& v, std::string& error) 
         {"crt_filter", tl::quote(kCrtFilters[v.crt_filter])},
         {"scanlines", b(v.scanlines)},
         {"scanline_strength", f2(v.scanline_strength)},
+        {"crt_curvature", f2(v.crt_curvature)},
+        {"crt_mask", f2(v.crt_mask)},
         {"frame_interpolation", b(v.frame_interpolation)},
     };
     return for_each_build_file(g, "settings.toml", error,

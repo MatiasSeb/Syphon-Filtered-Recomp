@@ -23,6 +23,8 @@ struct VideoSettings {
     int crt_filter = 0;           // raw, crt, composite, trinitron
     bool scanlines = false;
     float scanline_strength = 0.5f;
+    float crt_curvature = 0.0f;   // 0..1, curvatura de pantalla de tubo
+    float crt_mask = 0.0f;        // 0..1, máscara de fósforo (franjas RGB)
     bool frame_interpolation = false;
 };
 

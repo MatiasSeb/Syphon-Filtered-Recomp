@@ -1259,12 +1259,14 @@ int main(int, char**) {
                     x.supersampling = 1; x.antialiasing = false; x.texture_bilinear = false;
                     x.fmv_filter = 0; x.geometry_correction = false; x.perspective_texturing = false;
                     x.crt_filter = 1; x.scanlines = true; x.scanline_strength = 0.5f;
+                    x.crt_curvature = 0.4f; x.crt_mask = 0.3f;
                     x.frame_interpolation = false;
                 };
                 auto mejorado = [](VideoSettings& x) {
                     x.renderer = 1; x.supersampling = 4; x.antialiasing = true; x.texture_bilinear = true;
                     x.fmv_filter = 1; x.geometry_correction = true; x.perspective_texturing = true;
                     x.crt_filter = 0; x.scanlines = false; x.frame_interpolation = false;
+                    x.crt_curvature = 0.0f; x.crt_mask = 0.0f;
                 };
                 auto same = [](const VideoSettings& a, const VideoSettings& b2) {
                     return a.supersampling == b2.supersampling && a.antialiasing == b2.antialiasing &&
@@ -1393,6 +1395,11 @@ int main(int, char**) {
                 chv |= set_slider_float(T("Intensidad de las líneas"), nullptr, &v.scanline_strength,
                                         0.0f, 1.0f, "%.2f");
                 ImGui::EndDisabled();
+                chv |= set_slider_float(T("Curvatura de pantalla"), T("Curva la imagen como un televisor de "
+                                        "tubo. 0 = plana."), &v.crt_curvature, 0.0f, 1.0f, "%.2f");
+                chv |= set_slider_float(T("Máscara de fósforo"), T("Franjas de color rojo, verde y azul "
+                                        "como en la pantalla de un tubo. 0 = apagada. Se ve mejor en "
+                                        "pantalla completa."), &v.crt_mask, 0.0f, 1.0f, "%.2f");
                 if (chv) saved(save_shared(kShareVideo, [&](const GameEntry& t_, std::string& e_) { return save_video(t_, v, e_); }, err), err);
                 break;
             }
