@@ -6,6 +6,8 @@ Each version has its own `## vX.Y.Z` section, used as the Release notes when the
 
 ## Sin publicar
 
+## v0.3.0 — 2026-12-11
+
 ### Quitado
 - **Carga rápida**: aceleraba el juego en plena partida (Syphon Filter lee el disco mientras juegas), lo que daba tirones y cortes de audio. El launcher la apaga sola al jugar.
 

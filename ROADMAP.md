@@ -3,81 +3,18 @@
 Revisado el 2026-12-11. La arquitectura está en `docs/ARQUITECTURA.md` y lo que ya funciona en
 el README. Formato **Ahora / Después / Más adelante**. Lo hecho queda al final como registro.
 
-Estado: **v0.2.1** (2026-12-11) en
+Estado: **v0.3.0** (2026-12-11) en
 [MatiasSeb/Syphon-Filtered-Recomp](https://github.com/MatiasSeb/Syphon-Filtered-Recomp/releases):
-versus local, mando en el jugador 1, exportar partidas, guardar texturas para packs HD y botón
-de reportes. Antes, en la v0.2.0: botones del mouse reasignables, saltar videos, guardados
-rápidos en el launcher, launcher en inglés y aviso de versión nueva. Releases
-automáticos (GitHub Actions) con notas desde `CHANGELOG.md`, igual que Killer Instinct. Las
-pruebas en vivo de SF2 y SF3 (cambio de disco, partidas, ~25 niveles, HUD ancho) ya están
-hechas. Lo que sigue: la v0.3.0 (versus local, exportar partidas, texturas HD, PGXP y filtro CRT) y después la v0.4.0 (versus online,
-estadísticas y launcher con mando).
+packs de texturas HD, PGXP (experimental), filtro CRT con curvatura y máscara de fósforo, y
+sin la carga rápida que daba tirones. Antes, en la v0.2.1: versus local, mando en el jugador 1,
+exportar partidas, guardar texturas y botón de reportes. Releases automáticos (GitHub Actions)
+con notas desde `CHANGELOG.md`. Lo que sigue: probar el versus local con dos mandos reales y la
+v0.4.0 (versus online, estadísticas y launcher con mando).
 
----
+## Publicada — v0.3.0 (versus local, contenido y gráficos)
 
-## Ahora — Pendientes después de la v0.2.0
-
-**Probar jugando** (lo que nunca se ha visto funcionar)
-
-| # | Qué | Por qué importa | Estado |
-|---|---|---|---|
-| 1 | **SF2: cambio a disco 2** automático. Probado en vivo el 2026-12-10 con una partida importada (`.gme`): al pedir el disco 2 en la misión de escape del laboratorio, el plugin `sf2_disc_swap` lo cambió solo y el juego siguió. | Si falla, SF2 no se puede terminar. | **Hecho** |
-| 2 | **SF3: guardar y cargar partida** (2026-12-10): las partidas importadas de un `.gme` cargan, y guardar desde el juego funciona. | Sin esto SF3 no se puede jugar en varias sesiones. | **Hecho** |
-| 3 | **SF2 y SF3: recorrer niveles** sin capturas de overlays: probados unos 25 niveles cargando partidas (2026-12-10), sin cuelgues ni caídas. | Un overlay que falle puede colgar un nivel. | **Hecho** |
-| 4 | **SF3: HUD en pantalla ancha**: se ve bien, igual que en SF1 y SF2 (2026-12-10). | Se ve mal si está corrido. | **Hecho** |
-| 5 | Presets **Fiel** y **Mejorado** vistos en los tres juegos (2026-12-10). La interpolación de cuadros queda como opción en Gráficos, apagada y marcada "no recomendado" (2026-12-11). | Hoy es "experimental" en las notas. | **Hecho** |
-
-**Blindar la instalación**
-
-| # | Qué | Estado |
-|---|---|---|
-| 6 | Toolchain fijado a `cmake-clang-v1` v1.0.14 con verificación SHA-256 de la descarga. Probado de punta a punta el 2026-12-10 en carpeta nueva con perfil vacío: bajó la 1.0.14 desde la URL fija, pasó el SHA, se instaló en `.../cmake-clang-v1/1.0.14`, SF1 compiló (con toolchain de overlays) y abrió. | **Hecho** |
-| 7 | Tests en el workflow: `ctest` corre `mouse_aim` y `memcard_io` (importador de partidas con tarjetas sintéticas) antes de empaquetar; si fallan, no hay zip. | **Hecho** |
-| 8 | Descripción y etiquetas del repo (topics: static-recompilation, ps1, psxrecomp, syphon-filter…) puestas en la página del repo (2026-12-10). | **Hecho** |
-| 9 | Repo listo para reportes (2026-12-11): plantillas "Reportar un problema" (con opciones cambiadas y casillas de revisión) y "Sugerir una idea", sin issues en blanco, y botón **Reportar en GitHub** en la pantalla de error y en la instalación fallida (copia el reporte y abre el formulario). Falta leer los primeros reportes: la pantalla de error nunca se ha visto con un crash real. | Esperando reportes |
-
-**Riesgos**
-
-- Dependencia externa: el instalador baja el toolchain de RetroPorting-Toolchains. Ya está
-  fijado (punto 6); si ese release se borrara, la instalación falla y habría que publicar
-  una versión del launcher con otro pack.
-- SF2 y SF3 ya se probaron en vivo (cambio de disco, partidas, ~25 niveles, HUD ancho);
-  falta solo jugarlos de principio a fin.
-- La primera instalación compila en el PC del jugador: un PC con poco espacio o antivirus
-  agresivo puede fallar; el `install.log` y la plantilla de issues ayudan a diagnosticarlo.
-
-## Hecho — v0.2.0 (mouse, comodidad e inglés)
-
-Elegido el 2026-12-10: alto valor para quien juega con mouse y teclado, esfuerzo medio y
-sin tocar lo difícil (60 FPS, online). **Publicada el 2026-12-10** después de probarla
-dentro del juego (botones del mouse, saltar videos, F7 → Partidas e inglés).
-
-| # | Qué | Estado |
-|---|---|---|
-| 1 | **Botones del mouse reasignables** (Configurar → Mouse): `[controller.mouse_buttons]` en psxrecomp (cambio aprobado, en `patches/psxrecomp`), apunta el botón que tenga L1. Las sensibilidades horizontal/vertical ya existían. | **Hecho** |
-| 2 | **Saltar videos**: casilla opcional en Comodidad, apagada por defecto (`[video] auto_skip_fmv` del runtime). Saltar **diálogos** queda para después: no hay soporte en el runtime. | **Hecho** |
-| 3 | **Guardados rápidos**: el runtime ya traía 12 ranuras con miniatura (F7). El launcher las muestra en Partidas y permite borrarlas. | **Hecho** |
-| 4 | **Launcher en inglés**: sigue a Windows, se cambia arriba a la derecha. `tools/check_i18n.py` revisa que no quede texto sin traducir. | **Hecho** |
-| 5 | **Aviso de versión nueva** (GitHub API, anónimo, se puede apagar). | **Hecho** · se verá con el próximo release |
-
-Tests nuevos en CI (6 en total): `memcard_io`, `savestates`, `update_check`,
-`mouse_pad_adapter` (runtime con el parche), `i18n_keys` y `mouse_aim`.
-
-Otros pendientes de esta etapa:
-- [x] Perfil global probado en los tres juegos: Controles, Mouse y Comodidad (2026-12-11).
-- [x] `tools/build_all.sh`: parche + tests + release, y con `--discs` genera y compila los
-      tres juegos con el toolchain del instalador (2026-12-11).
-- [ ] Capturas del launcher para el README (sin contenido del juego): la biblioteca ya está
-      (`docs/img/biblioteca.jpg`, 2026-12-11); faltan Configurar → Mouse y Partidas.
-- [ ] Idea, sin prioridad: zip "completo" para instalar sin internet (trae las herramientas
-      en una carpeta junto al exe, ~240 MB, con sus avisos de licencia). Hoy el launcher
-      busca las herramientas en el PC (compartidas con otros recomps del kit) y solo las
-      baja si no están.
-
-## Próxima — v0.3.0 (versus local, contenido y gráficos)
-
-Elegida el 2026-12-11; el 2026-12-11 se sumaron PGXP, filtro CRT y 60 FPS (los 60 FPS
-venían de la v0.4.0). El versus local va primero porque el versus online (v0.4.0) depende
+Elegida el 2026-12-11 y **publicada el 2026-12-11**. Se sumaron PGXP y filtro CRT; los 60 FPS
+reales y el selector de misión se descartaron. El versus local va primero porque el versus online (v0.4.0) depende
 de que funcione.
 
 | # | Qué | Notas | Estado |
@@ -86,9 +23,9 @@ de que funcione.
 | 2 | ~~Teclas directas de armas (1–9)~~ | Descartada el 2026-12-11: la rueda del mouse ya cambia de arma. | Descartada |
 | 3 | **Exportar partidas** (una o la tarjeta entera) para llevarlas a otro emulador o consola. | Formatos: `.mcr`/`.mcd` (tarjeta cruda: DuckStation, ePSXe, PCSX, RetroArch `.srm`), `.gme` (DexDrive), `.vgs`, y `.mcs` para una sola partida. `.psv` (PS3) lleva firma: no se hace. | **Hecho** (v0.2.1) |
 | 4 | ~~Selector de misión~~ | Descartada el 2026-12-11: el juego ya trae selector de misión al terminarlo. | Descartada |
-| 5 | **Texturas en alta resolución** (packs de reemplazo). | Paso 1 (volcado) publicado en v0.2.1. Paso 2 hecho el 2026-12-11 en `patches/psxrecomp`: el renderer OpenGL dibuja los PNG de `texture-pack/` (botón «Abrir carpeta del pack» en Gráficos). Probado en SF1 con un pack de prueba teñido: los botones del menú salen con la textura del pack. Falta un pack real hecho por alguien. | **Hecho** (sin publicar) |
-| 6 | **PGXP completo** (geometría sin temblor, más precisa que `geometry_correction`). | Hecho el 2026-12-11 en `games/` y el launcher: la variante `_pgxp` lleva los plugins del juego, la instalación la compila en una segunda pasada (~1 min más; si falla, el juego queda jugable) y Gráficos trae la casilla «PGXP (experimental)», que activa el mod y lanza el exe `_pgxp`. Probado en SF1: arranca sin errores; falta comparar la imagen. | **Hecho** (sin publicar) |
-| 7 | **Filtro CRT mejorado** (curva de pantalla, máscara de fósforo), como Killer Instinct. | Hoy hay `crt_filter` raw/crt/composite/trinitron y scanlines. Hecho el 2026-12-11 en `patches/psxrecomp`: `crt_curvature` y `crt_mask` en el shader de presentación de OpenGL, con barras en Gráficos; probado en SF1. Solo OpenGL; con interpolación de cuadros no hay curvatura. | **Hecho** (sin publicar) |
+| 5 | **Texturas en alta resolución** (packs de reemplazo). | Paso 1 (volcado) publicado en v0.2.1. Paso 2 hecho el 2026-12-11 en `patches/psxrecomp`: el renderer OpenGL dibuja los PNG de `texture-pack/` (botón «Abrir carpeta del pack» en Gráficos). Probado en SF1 con un pack de prueba teñido: los botones del menú salen con la textura del pack. Falta un pack real hecho por alguien. | **Hecho** (v0.3.0) |
+| 6 | **PGXP completo** (geometría sin temblor, más precisa que `geometry_correction`). | Hecho el 2026-12-11 en `games/` y el launcher: la variante `_pgxp` lleva los plugins del juego, la instalación la compila en una segunda pasada (~1 min más; si falla, el juego queda jugable) y Gráficos trae la casilla «PGXP (experimental)», que activa el mod y lanza el exe `_pgxp`. Probado en SF1: arranca sin errores; falta comparar la imagen. | **Hecho** (v0.3.0) |
+| 7 | **Filtro CRT mejorado** (curva de pantalla, máscara de fósforo), como Killer Instinct. | Hoy hay `crt_filter` raw/crt/composite/trinitron y scanlines. Hecho el 2026-12-11 en `patches/psxrecomp`: `crt_curvature` y `crt_mask` en el shader de presentación de OpenGL, con barras en Gráficos; probado en SF1. Solo OpenGL; con interpolación de cuadros no hay curvatura. | **Hecho** (v0.3.0) |
 | 8 | ~~60 FPS reales~~ | Descartada el 2026-12-11 a pedido del autor. | Descartada |
 
 ## Después — v0.4.0 (online, estadísticas y mando)
