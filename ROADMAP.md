@@ -9,7 +9,7 @@ botones del mouse reasignables, saltar videos, guardados rápidos en el launcher
 inglés y aviso de versión nueva. Releases
 automáticos (GitHub Actions) con notas desde `CHANGELOG.md`, igual que Killer Instinct. Las
 pruebas en vivo de SF2 y SF3 (cambio de disco, partidas, ~25 niveles, HUD ancho) ya están
-hechas. Lo que sigue: la v0.3.0 (versus local, armas 1–9, exportar partidas, selector de
+hechas. Lo que sigue: la v0.3.0 (versus local, exportar partidas, selector de
 misión y texturas HD) y después la v0.4.0 (60 FPS y versus online).
 
 ---
@@ -81,8 +81,8 @@ de que funcione.
 | # | Qué | Notas | Estado |
 |---|---|---|---|
 | 1 | **Versus local** en SF2 y SF3 con dos mandos, o teclado + mando. | Confirmar que el modo corre bien y que el launcher asigna el jugador 2. | En pruebas: opción Jugadores en Controles (sin tocar el runtime); falta probarlo con dos mandos |
-| 2 | **Teclas directas de armas (1–9)** además de la rueda, configurables en Configurar → Mouse/Controles junto a la rueda. | Probablemente otro cambio al runtime (`patches/psxrecomp`): preguntar antes. | Sin empezar |
-| 3 | **Exportar partidas** (una o la tarjeta entera) para llevarlas a otro emulador o consola. | Formatos: `.mcr`/`.mcd` (tarjeta cruda: DuckStation, ePSXe, PCSX, RetroArch `.srm`), `.gme` (DexDrive), `.vgs`, y `.mcs` para una sola partida. `.psv` (PS3) lleva firma: solo si sale fácil. | Sin empezar |
+| 2 | ~~Teclas directas de armas (1–9)~~ | Descartada el 2026-12-11: la rueda del mouse ya cambia de arma. | Descartada |
+| 3 | **Exportar partidas** (una o la tarjeta entera) para llevarlas a otro emulador o consola. | Formatos: `.mcr`/`.mcd` (tarjeta cruda: DuckStation, ePSXe, PCSX, RetroArch `.srm`), `.gme` (DexDrive), `.vgs`, y `.mcs` para una sola partida. `.psv` (PS3) lleva firma: no se hace. | Hecho (sin publicar): botones en Configurar → Partidas |
 | 4 | **Selector de misión** con los códigos de trucos originales de cada juego, para volver a niveles ya jugados. | | Sin empezar |
 | 5 | **Texturas en alta resolución** (packs de reemplazo). | El runtime ya trae el lector de packs (`hd_texture_pack`, formato `Hashes.ini` + PNG) y su test, pero **no está conectado al render**: hay que tocarlo en psxrecomp (preguntar antes). Falta también un modo para volcar texturas y armar packs. | Sin empezar · riesgo alto |
 

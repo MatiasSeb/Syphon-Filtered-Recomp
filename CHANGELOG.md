@@ -7,6 +7,7 @@ Each version has its own `## vX.Y.Z` section, used as the Release notes when the
 ## Sin publicar
 
 ### Añadido
+- **Exportar partidas** (Configurar → Partidas): la memory card entera como `.mcr`/`.mcd` (DuckStation, ePSXe, PCSX), `.srm` (RetroArch), `.gme` o `.vgs`, o una sola partida como `.mcs`.
 - **Versus local** (Configurar → Controles → Jugadores): un jugador, teclado y mouse contra mando, o dos mandos, para el modo de 2 jugadores de SF2 y SF3.
 - **Reportar en GitHub** en la pantalla de error de un juego y en la instalación fallida: copia el reporte y abre el formulario de problemas.
 - Plantilla "Sugerir una idea" para los issues.
@@ -16,6 +17,7 @@ Each version has its own `## vX.Y.Z` section, used as the Release notes when the
 - La interpolación de cuadros (Gráficos) ahora dice "No recomendado".
 
 ### Added (English)
+- **Export saves** (Configure → Saves): the whole memory card as `.mcr`/`.mcd`, `.srm`, `.gme` or `.vgs`, or a single save as `.mcs`.
 - **Local versus** (Configure → Controls → Players): single player, keyboard and mouse vs controller, or two controllers, for the 2-player mode of SF2 and SF3.
 - A controller now drives player 1 alongside keyboard and mouse.
 - **Report on GitHub** button on the crash screen and on a failed install: copies the report and opens the issue form.

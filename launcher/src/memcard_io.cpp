@@ -2,6 +2,7 @@
 #include "i18n.h"
 
 #include <algorithm>
+#include <cctype>
 #include <chrono>
 #include <cstring>
 #include <ctime>
@@ -111,6 +112,13 @@ void free_entry(uint8_t* card, int b) {
     f[0] = kFree;
     f[8] = f[9] = 0xFF;
     f[0x7F] = frame_checksum(f);
+}
+
+bool write_file(const fs::path& p, const std::vector<uint8_t>& d, std::string& error) {
+    std::ofstream out(p, std::ios::binary | std::ios::trunc);
+    out.write(reinterpret_cast<const char*>(d.data()), (std::streamsize)d.size());
+    if (!out) error = T("No se pudo escribir el archivo.");
+    return (bool)out;
 }
 
 std::string stamp() {
@@ -276,4 +284,49 @@ bool import_saves(const fs::path& card, const std::vector<const CardSave*>& save
         return false;
     }
     return true;
+}
+
+bool export_card(const fs::path& card, const fs::path& out, std::string& error) {
+    std::vector<uint8_t> d;
+    if (!read_file(card, d) || d.size() != kCardSize || d[0] != 'M' || d[1] != 'C') {
+        error = T("La memory card del juego no tiene el formato esperado.");
+        return false;
+    }
+    std::string ext = out.extension().string();
+    for (char& c : ext) c = (char)std::tolower((unsigned char)c);
+    // shortcut: cabeceras .gme/.vgs según el diseño de MemcardRex, probadas solo con nuestro
+    // lector; si algún programa las rechaza, revisar contra su código.
+    std::vector<uint8_t> head;
+    if (ext == ".gme") {
+        head.assign(0xF40, 0);
+        std::memcpy(head.data(), "123-456-STD", 11);
+        head[18] = 1;
+        head[20] = 1;
+        head[21] = 'M';
+        for (int i = 0; i < 15; ++i) {
+            head[22 + i] = d[(i + 1) * kFrame];
+            head[38 + i] = d[(i + 1) * kFrame + 8];
+        }
+    } else if (ext == ".vgs") {
+        head.assign(64, 0);
+        std::memcpy(head.data(), "VgsM", 4);
+        head[4] = head[8] = head[12] = 1;
+        head[17] = 2;
+    }
+    d.insert(d.begin(), head.begin(), head.end());
+    return write_file(out, d, error);
+}
+
+bool export_save(const CardSave& s, const fs::path& out, std::string& error) {
+    std::vector<uint8_t> d(kFrame, 0);
+    d[0] = kFirst;
+    const unsigned size = (unsigned)(s.blocks * kBlock);
+    d[4] = size & 0xFF;
+    d[5] = (size >> 8) & 0xFF;
+    d[6] = (size >> 16) & 0xFF;
+    d[8] = d[9] = 0xFF;
+    std::memcpy(&d[0x0A], s.file.data(), std::min<size_t>(s.file.size(), 20));
+    d[0x7F] = frame_checksum(d.data());
+    d.insert(d.end(), s.data.begin(), s.data.end());
+    return write_file(out, d, error);
 }

@@ -437,6 +437,10 @@ int main(int, char**) {
     // Importar partidas (Configurar → Partidas): archivo elegido en el diálogo y lo leído.
     static std::mutex import_mutex;
     static std::string import_pick;
+    // Exportar (Configurar → Partidas): tarjeta y partida pedidas, y la ruta del diálogo.
+    static int export_card_idx = 0;        // 0 = Memory card 1
+    static std::string export_save_file;   // vacío = la tarjeta entera
+    static std::string export_pick;        // ruta elegida (con import_mutex)
     std::vector<CardSave> import_list;
     std::vector<char> import_sel;      // marcadas para importar
     std::string import_file;           // nombre del archivo leído, para el título
@@ -617,6 +621,32 @@ int main(int, char**) {
         }
 
         if (input_cooldown > 0) --input_cooldown;
+        {
+            std::string pick;
+            {
+                std::lock_guard<std::mutex> lk(import_mutex);
+                pick.swap(export_pick);
+            }
+            if (!pick.empty() && loaded && in_game_screen) {
+                const GameEntry& gi = collection.games[selected];
+                const fs::path card = gi.saves_dir / (export_card_idx == 0 ? "card1.mcd" : "card2.mcd");
+                fs::path out = utf8_to_path(pick);
+                std::string err;
+                bool ok = false;
+                if (export_save_file.empty()) {
+                    if (!out.has_extension()) out += ".mcr";
+                    ok = export_card(card, out, err);
+                } else {
+                    if (!out.has_extension()) out += ".mcs";
+                    std::vector<CardSave> all;
+                    if (read_save_source(card, all, err))
+                        for (const CardSave& cs : all)
+                            if (cs.file == export_save_file) ok = export_save(cs, out, err);
+                    if (!ok && err.empty()) err = T("La partida ya no está en la memory card.");
+                }
+                notify(ok ? T("Exportada: ") + path_to_utf8(out.filename()) : err);
+            }
+        }
         {
             std::string pick;
             {
@@ -1614,13 +1644,52 @@ int main(int, char**) {
                     }
                     ImGui::TextDisabled(T("%d de 15 bloques libres · modificada %s"), mc.free_blocks,
                                         date_text(mc.modified, "%d-%m-%Y %H:%M").c_str());
+                    // Diálogo de guardar del sistema; la exportación se hace en el bucle al volver.
+                    auto ask_export = [&](const std::string& file, const std::string& name) {
+                        static const SDL_DialogFileFilter kCard[] = {
+                            {T("Memory card (DuckStation, ePSXe, PCSX)"), "mcr;mcd"},
+                            {T("Memory card de RetroArch"), "srm"},
+                            {T("DexDrive"), "gme"},
+                            {T("Connectix VGS"), "vgs"},
+                        };
+                        static const SDL_DialogFileFilter kSave[] = {{T("Partida suelta"), "mcs"}};
+                        export_card_idx = (int)k;
+                        export_save_file = file;
+                        const std::string def = path_to_utf8(g.saves_dir / name);
+                        SDL_ShowSaveFileDialog(
+                            [](void*, const char* const* list, int filter) {
+                                if (!list || !list[0]) return;
+                                static const char* kExt[] = {".mcr", ".srm", ".gme", ".vgs"};
+                                std::string p = list[0];
+                                // Windows no siempre agrega la extensión del filtro elegido.
+                                if (export_save_file.empty() && filter >= 0 && filter < 4 &&
+                                    !utf8_to_path(p).has_extension())
+                                    p += kExt[filter];
+                                std::lock_guard<std::mutex> lk(import_mutex);
+                                export_pick = p;
+                            },
+                            nullptr, window, file.empty() ? kCard : kSave, file.empty() ? 4 : 1, def.c_str());
+                    };
+                    ImGui::PushID((int)k);
+                    if (ImGui::SmallButton(T("Exportar tarjeta...")))
+                        ask_export("", g.id + "-card" + std::to_string(k + 1) + ".mcr");
+                    ImGui::SetItemTooltip(T("Para usarla en otro emulador o en una consola: .mcr/.mcd "
+                                          "(DuckStation, ePSXe, PCSX), .srm (RetroArch), .gme o .vgs."));
                     if (mc.saves.empty()) ImGui::TextDisabled(T("Sin partidas guardadas."));
-                    for (const SaveEntry& s : mc.saves) {
+                    for (size_t si = 0; si < mc.saves.size(); ++si) {
+                        const SaveEntry& s = mc.saves[si];
+                        ImGui::PushID((int)si);
                         ImGui::Bullet();
                         ImGui::TextUnformatted(s.title.c_str());
                         ImGui::SameLine();
                         ImGui::TextDisabled(T("(%d bloque%s)"), s.blocks, s.blocks == 1 ? "" : "s");
+                        ImGui::SameLine();
+                        if (ImGui::SmallButton(T("Exportar")))
+                            ask_export(s.file, s.file + ".mcs");
+                        ImGui::SetItemTooltip(T("Guarda solo esta partida como .mcs."));
+                        ImGui::PopID();
                     }
+                    ImGui::PopID();
                 }
                 ImGui::Dummy(ImVec2(0, 8 * ui));
 #ifdef _WIN32

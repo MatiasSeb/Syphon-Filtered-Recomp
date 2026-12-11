@@ -41,6 +41,13 @@ std::string save_serial(const std::string& file);
 bool import_saves(const std::filesystem::path& card, const std::vector<const CardSave*>& saves, bool replace,
                   std::string& report, std::string& error);
 
+// Exporta la tarjeta según la extensión de `out`: .gme (DexDrive) y .vgs (Connectix) con
+// su cabecera; cualquier otra (.mcr, .mcd, .srm...) es la tarjeta tal cual.
+bool export_card(const std::filesystem::path& card, const std::filesystem::path& out, std::string& error);
+
+// Partida suelta .mcs (entrada de directorio + bloques), la que leen MemcardRex y otros.
+bool export_save(const CardSave& s, const std::filesystem::path& out, std::string& error);
+
 // Nombres de las partidas que ya hay en la tarjeta (vacío si no existe).
 std::vector<std::string> card_save_names(const std::filesystem::path& card);
 

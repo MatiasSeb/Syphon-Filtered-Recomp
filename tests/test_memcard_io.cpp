@@ -131,6 +131,19 @@ int main() {
     for (const CardSave& s : full)
         if (s.file == "BASCUS-94451DOS") CHECK(s.data == d2);
 
+    // 7. Exportar: la tarjeta en cada formato y una partida .mcs se vuelven a leer iguales.
+    for (const char* ext : {".mcr", ".srm", ".gme", ".vgs"}) {
+        const fs::path out = dir / (std::string("exp") + ext);
+        CHECK(export_card(card, out, err));
+        std::vector<CardSave> again;
+        CHECK(read_save_source(out, again, err) && again.size() == full.size());
+    }
+    CHECK(read(dir / "exp.gme").size() == 0xF40 + kCard && read(dir / "exp.vgs").size() == 64 + kCard);
+    CHECK(export_save(full[0], dir / "una.mcs", err));
+    std::vector<CardSave> one;
+    CHECK(read_save_source(dir / "una.mcs", one, err) && one.size() == 1 && one[0].data == full[0].data &&
+          one[0].file == full[0].file);
+
     // 6. Archivo que no es tarjeta ni partida.
     write(dir / "malo.bin", std::vector<uint8_t>(100, 1));
     std::vector<CardSave> none;
