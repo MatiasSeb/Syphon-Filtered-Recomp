@@ -3,10 +3,11 @@
 Revisado el 2026-12-11. La arquitectura está en `docs/ARQUITECTURA.md` y lo que ya funciona en
 el README. Formato **Ahora / Después / Más adelante**. Lo hecho queda al final como registro.
 
-Estado: **v0.2.0** (2026-12-10) en
+Estado: **v0.2.1** (2026-12-11) en
 [MatiasSeb/Syphon-Filtered-Recomp](https://github.com/MatiasSeb/Syphon-Filtered-Recomp/releases):
-botones del mouse reasignables, saltar videos, guardados rápidos en el launcher, launcher en
-inglés y aviso de versión nueva. Releases
+versus local, mando en el jugador 1, exportar partidas, guardar texturas para packs HD y botón
+de reportes. Antes, en la v0.2.0: botones del mouse reasignables, saltar videos, guardados
+rápidos en el launcher, launcher en inglés y aviso de versión nueva. Releases
 automáticos (GitHub Actions) con notas desde `CHANGELOG.md`, igual que Killer Instinct. Las
 pruebas en vivo de SF2 y SF3 (cambio de disco, partidas, ~25 niveles, HUD ancho) ya están
 hechas. Lo que sigue: la v0.3.0 (versus local, exportar partidas, selector de
@@ -82,12 +83,12 @@ de que funcione.
 
 | # | Qué | Notas | Estado |
 |---|---|---|---|
-| 1 | **Versus local** en SF2 y SF3 con dos mandos, o teclado + mando. | Confirmar que el modo corre bien y que el launcher asigna el jugador 2. | En pruebas: opción Jugadores en Controles (sin tocar el runtime); falta probarlo con dos mandos |
+| 1 | **Versus local** en SF2 y SF3 con dos mandos, o teclado + mando. | Confirmar que el modo corre bien y que el launcher asigna el jugador 2. | Publicado en v0.2.1 (opción Jugadores en Controles); falta probarlo con dos mandos |
 | 2 | ~~Teclas directas de armas (1–9)~~ | Descartada el 2026-12-11: la rueda del mouse ya cambia de arma. | Descartada |
-| 3 | **Exportar partidas** (una o la tarjeta entera) para llevarlas a otro emulador o consola. | Formatos: `.mcr`/`.mcd` (tarjeta cruda: DuckStation, ePSXe, PCSX, RetroArch `.srm`), `.gme` (DexDrive), `.vgs`, y `.mcs` para una sola partida. `.psv` (PS3) lleva firma: no se hace. | Hecho (sin publicar): botones en Configurar → Partidas |
+| 3 | **Exportar partidas** (una o la tarjeta entera) para llevarlas a otro emulador o consola. | Formatos: `.mcr`/`.mcd` (tarjeta cruda: DuckStation, ePSXe, PCSX, RetroArch `.srm`), `.gme` (DexDrive), `.vgs`, y `.mcs` para una sola partida. `.psv` (PS3) lleva firma: no se hace. | **Hecho** (v0.2.1) |
 | 4 | **Selector de misión** con los códigos de trucos originales de cada juego, para volver a niveles ya jugados. | | Sin empezar |
-| 5 | **Texturas en alta resolución** (packs de reemplazo). | El runtime ya trae el lector de packs (`hd_texture_pack`, formato `Hashes.ini` + PNG) y su test, pero **no está conectado al render**: hay que tocarlo en psxrecomp (preguntar antes). Paso 1 hecho (2026-12-11, en `patches/psxrecomp`): volcado de texturas a PNG con las claves del lector, opción en Gráficos, probado en SF1. Paso 2: dibujar los packs en OpenGL (el shader lee la VRAM directo; cambio grande). | En curso · riesgo alto |
-| 6 | **PGXP completo** (geometría sin temblor, más precisa que `geometry_correction`). | Build variante `-DPSX_PGXP_VARIANT=ON`: duplica el tiempo de compilación en la PC del jugador. Probarlo en SF1 antes de decidir si va encendido por defecto o como opción. | Sin empezar |
+| 5 | **Texturas en alta resolución** (packs de reemplazo). | El runtime ya trae el lector de packs (`hd_texture_pack`, formato `Hashes.ini` + PNG) y su test, pero **no está conectado al render**: hay que tocarlo en psxrecomp (preguntar antes). Paso 1 hecho y publicado en v0.2.1 (en `patches/psxrecomp`): volcado de texturas a PNG con las claves del lector, opción en Gráficos, probado en SF1. Paso 2: dibujar los packs en OpenGL (el shader lee la VRAM directo; cambio grande). | En curso · riesgo alto |
+| 6 | **PGXP completo** (geometría sin temblor, más precisa que `geometry_correction`). | Build variante `-DPSX_PGXP_VARIANT=ON`: duplica el tiempo de compilación en la PC del jugador. Probado en SF1 el 2026-12-11: compila (`Syphon_Filter_Recompiled_pgxp.exe`, +5 MB) pero no arranca, porque los plugins del juego (pantalla ancha) solo existen para el exe normal. Además PSXRecomp lo marca experimental (`docs/ENHANCEMENTS.md` G1.10: falta su prueba A/B antes de ofrecerlo). Hay que hacer que la variante cargue los plugins, en psxrecomp. | Bloqueado |
 | 7 | **Filtro CRT mejorado** (curva de pantalla, máscara de fósforo), como Killer Instinct. | Hoy hay `crt_filter` raw/crt/composite/trinitron y scanlines. Ver si basta con un shader nuevo o hay que tocar el runtime (preguntar antes). | Sin empezar |
 | 8 | **60 FPS reales** (lógica desbloqueada, no interpolación). | El más difícil: la física y las animaciones van atadas a los cuadros, hay que encontrarlo por juego. Puede quedar fuera de la v0.3.0 si no sale limpio en los tres. | Sin empezar · riesgo alto |
 

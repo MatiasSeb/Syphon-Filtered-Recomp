@@ -23,8 +23,8 @@ body:
     id: version
     attributes:
       label: Versión / Version
-      description: El número del zip (por ejemplo v0.2.0). / The zip's version (e.g. v0.2.0). También está en el archivo VERSION de la carpeta. / It is also in the VERSION file in the folder.
-      placeholder: v0.2.0
+      description: El número del zip (por ejemplo v0.2.1). / The zip's version (e.g. v0.2.1). También está en el archivo VERSION de la carpeta. / It is also in the VERSION file in the folder.
+      placeholder: v0.2.1
     validations:
       required: true
   - type: textarea

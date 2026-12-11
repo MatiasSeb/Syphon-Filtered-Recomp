@@ -6,10 +6,12 @@ Each version has its own `## vX.Y.Z` section, used as the Release notes when the
 
 ## Sin publicar
 
+## v0.2.1 — 2026-12-11
+
 ### Añadido
 - **Guardar texturas para packs HD** (Configurar → Gráficos): cada textura que dibuja el juego se guarda una vez como PNG, para que alguien pueda hacer un pack en alta resolución. Apagado por defecto. Los juegos instalados antes necesitan reinstalarse para tenerlo. Todavía no se cargan packs.
 - **Exportar partidas** (Configurar → Partidas): la memory card entera como `.mcr`/`.mcd` (DuckStation, ePSXe, PCSX), `.srm` (RetroArch), `.gme` o `.vgs`, o una sola partida como `.mcs`.
-- **Versus local** (Configurar → Controles → Jugadores): un jugador, teclado y mouse contra mando, o dos mandos, para el modo de 2 jugadores de SF2 y SF3.
+- **Versus local** (Configurar → Controles → Jugadores): un jugador, teclado y mouse contra mando, o dos mandos, para el modo de 2 jugadores de SF2 y SF3. Todavía no se ha probado con dos mandos de verdad: si algo falla, usa **Reportar en GitHub**.
 - **Reportar en GitHub** en la pantalla de error de un juego y en la instalación fallida: copia el reporte y abre el formulario de problemas.
 - Plantilla "Sugerir una idea" para los issues.
 
@@ -20,7 +22,7 @@ Each version has its own `## vX.Y.Z` section, used as the Release notes when the
 ### Added (English)
 - **Save textures for HD packs** (Configure → Graphics): every texture the game draws is saved once as PNG, so HD packs can be made. Off by default; games installed earlier need a reinstall. Packs are not loaded yet.
 - **Export saves** (Configure → Saves): the whole memory card as `.mcr`/`.mcd`, `.srm`, `.gme` or `.vgs`, or a single save as `.mcs`.
-- **Local versus** (Configure → Controls → Players): single player, keyboard and mouse vs controller, or two controllers, for the 2-player mode of SF2 and SF3.
+- **Local versus** (Configure → Controls → Players): single player, keyboard and mouse vs controller, or two controllers, for the 2-player mode of SF2 and SF3. Not yet tested with two real controllers: please report any problem.
 - A controller now drives player 1 alongside keyboard and mouse.
 - **Report on GitHub** button on the crash screen and on a failed install: copies the report and opens the issue form.
 
